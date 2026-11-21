@@ -37,11 +37,27 @@ function render(){
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor;
 }
 
+/* "Dag A · Benen & billen", maar avonden uit de loper-modus gewoon bij naam */
+function dayLabel(tag,title){ return RUN_DAYS[tag] ? title : "Dag "+tag+" · "+title; }
+
+/* ---------- Loper-modus: 3 vragen ---------- */
+let runAns={};
+const RUN_Q=[["ran","Vandaag gelopen?",[["nee","Nee"],["rustig","Rustig"],["zwaar","Lang of snel"]]],
+             ["legs","Hoe voelen je benen?",[["fris","Fris"],["oke","Oké"],["zwaar","Zwaar"]]],
+             ["tomorrow","Morgen een lange of snelle run?",[["ja","Ja"],["nee","Nee"],["onbekend","Weet niet"]]]];
+function runnerQuestions(){
+  return `<section class="tile t-cream workout">
+    <div class="tl" style="margin-bottom:6px"><span>Vanavond · hoe was je dag?</span><span>${Object.keys(runAns).length}/3</span></div>
+    ${RUN_Q.map(([q,lab,opts])=>`<div class="lab" style="margin-top:8px">${lab}</div><div class="seg qrow">${opts.map(([v,l])=>`<button class="${runAns[q]===v?"on":""}" data-act="rq" data-q="${q}" data-v="${v}">${l}</button>`).join("")}</div>`).join("")}
+  </section>`;
+}
+
 /* ---------- Vandaag ---------- */
 function renderToday(){
   const t=todayStr(), done=state.log[t], streak=computeStreak(), L=state.lvl, need=needFor(L.level), rest=!!state.rest[t];
-  const view=done||buildPlan(state.dayIdx);
-  const nextIdx=(state.dayIdx+1)%DAYS.length, nextTitle=dayTitle(daySlots(nextIdx),DAYS[nextIdx]);
+  const ask=runnerOn() && !done && !runnerPicked();
+  const view=done||(ask?null:buildPlan(state.dayIdx));
+  const nextIdx=(state.dayIdx+1)%DAYS.length, nextTitle=runnerOn()?"kies je opnieuw na 3 vragen":dayTitle(daySlots(nextIdx),DAYS[nextIdx]);
   const greet = done ? "Gedaan voor vandaag. <b>Sterk werk.</b>"
     : rest ? "Joker vandaag. <b>Rust telt ook.</b>"
     : streak>0 ? "Hou de reeks vast. <b>Nog één sessie.</b>"
@@ -63,21 +79,24 @@ function renderToday(){
 
   if(done){
     h+=`<section class="tile t-mint workout">
-      <div class="tl"><span>Dag ${done.tag} · ${done.title}</span><span>✓ voltooid</span></div>
+      <div class="tl"><span>${dayLabel(done.tag,done.title)}</span><span>✓ voltooid</span></div>
       <div class="done-row"><div class="tt">Gedaan.</div><span class="check pop">✓</span></div>
       ${gainedChips(celebrate)}
       <div class="btnrow"><button class="btn secondary" data-act="sheet">Wat je deed</button><button class="btn primary" data-act="guided">Nog eens</button></div>
       <div class="hint">Morgen: ${nextTitle}</div>
     </section>`;
+  } else if(ask){
+    h+=runnerQuestions();
   } else {
-    const started=Object.keys(state.checks).length>0;
+    const started=Object.keys(state.checks).length>0, rp=runnerPicked();
     h+=`<section class="tile t-cream workout">
-      <div class="tl"><span>Vanavond · dag ${view.tag}</span><button class="chip" data-act="sheet">Snel afvinken</button></div>
+      <div class="tl"><span>Vanavond · ${rp?"loper-modus":"dag "+view.tag}</span><button class="chip" data-act="sheet">Snel afvinken</button></div>
       <div class="tt">${view.title}</div>
-      ${compChips(view.slots)}
+      ${rp?`<div class="hint" style="margin:-4px 0 0">${rp.why} <span style="opacity:.75">· ${view.items.length} oef. · ~${Math.round(view.items.length*1.25)} min</span></div>`:compChips(view.slots)}
       ${rest?`<div class="hint">Joker ingezet — toch zin? Een workout telt gewoon als sessie.</div>`:""}
       <button class="btn primary big" data-act="guided">${started?"Verder doen":"Start workout"}</button>
-      <div class="hint">${view.items.filter(i=>!i.opt).length} oefeningen${view.items.some(i=>i.opt)?" + 1 optioneel":""} · ~${Math.round(view.items.length*1.25)} min · morgen: ${nextTitle}</div>
+      ${rp?`<div class="seg runrow">${Object.values(RUN_DAYS).map(d=>`<button class="${rp.key===d.tag?"on":""}" data-act="rpick" data-k="${d.tag}">${d.tag==="L"?"Kracht":d.name}</button>`).join("")}<button data-act="rreset" aria-label="Vragen opnieuw" title="Vragen opnieuw">↺</button></div>`
+        :`<div class="hint">${view.items.filter(i=>!i.opt).length} oefeningen${view.items.some(i=>i.opt)?" + 1 optioneel":""} · ~${Math.round(view.items.length*1.25)} min · morgen: ${nextTitle}</div>`}
     </section>`;
   }
   h+=`</div>`;
@@ -147,7 +166,7 @@ function renderCal(){
   const d=calSel, entry=state.log[d];
   let det=`<div class="tl"><span>${d===t?"Vandaag":d>t?"Nog niet":"Dag"}</span>${entry?`<span>niveau ${entry.lvl}</span>`:""}</div><div class="dtitle">${longDate(d)}</div>`;
   if(entry){
-    det+=`<div class="hint" style="margin:0 0 8px">Dag ${entry.tag} · ${entry.title}</div>${entry.items.map(it=>`<div class="row"><span class="rn">${it.cat?`<span class="dot c-${it.cat}"></span>`:""}${it.n}${it.opt?` <span class="tag opt">opt.</span>`:""}</span><span class="rd">${it.r}</span></div>`).join("")}`;
+    det+=`<div class="hint" style="margin:0 0 8px">${dayLabel(entry.tag,entry.title)}</div>${entry.items.map(it=>`<div class="row"><span class="rn">${it.cat?`<span class="dot c-${it.cat}"></span>`:""}${it.n}${it.opt?` <span class="tag opt">opt.</span>`:""}</span><span class="rd">${it.r}</span></div>`).join("")}`;
   } else if(state.rest[d]){
     det+=`<div class="hint">Joker ingezet — je reeks bleef beschermd.</div><div class="btnrow"><button class="btn secondary" data-act="joker" data-d="${d}">Joker annuleren</button></div>`;
   } else if(d>t){
@@ -182,7 +201,10 @@ function renderSet(){
       <input type="range" class="range" id="count" min="${OEFENINGEN_MIN}" max="${OEFENINGEN_MAX}" step="1" value="${cnt}" aria-label="Aantal oefeningen">
       <div class="range-ends"><span>${OEFENINGEN_MIN}</span><span id="countmin">~${Math.round(cnt*1.25)} min</span><span>${OEFENINGEN_MAX}</span></div></section>`;
 
-  h+=`<section class="tile"><div class="card-h">Focus</div><p class="card-d">Per aangevinkte categorie wordt elke dag één andere oefening gewisseld voor die categorie. De sessie blijft even lang.</p>
+  h+=`<section class="tile t-mint"><div class="card-h">Loper-modus</div><p class="card-d">Voor als je veel loopt. Elke avond 3 korte vragen; de app kiest dan <b>herstel</b>, <b>lopers-kracht</b> (max. 2× per week, nooit 2 dagen na elkaar) of <b>bovenlijf &amp; core</b>. Uit = de gewone 4 thema-dagen.</p>
+      <div class="seg"><button class="${!S.runner?"on":""}" data-act="runner" data-v="0">Uit</button><button class="${S.runner?"on":""}" data-act="runner" data-v="1">Aan: ik loop veel</button></div></section>`;
+
+  h+=`<section class="tile"><div class="card-h">Focus</div><p class="card-d">Per aangevinkte categorie wordt elke dag één andere oefening gewisseld voor die categorie. De sessie blijft even lang.${S.runner?" <b>Niet gebruikt in de loper-modus.</b>":""}</p>
       <div class="seg cats">${catKeys.map(c=>`<button class="c-${c}${S.focus.includes(c)?" on":""}" data-act="focus" data-c="${c}">${CATS[c].short}</button>`).join("")}</div></section>`;
 
   const modes=[["off","Uit"],["auto","Auto"],["cat","Categorie"],["ex","Oefening"]];
@@ -415,6 +437,12 @@ const ACT={
   joker:el=>toggleRest(el.dataset.d),
   lvl:el=>{ setLevel(+el.dataset.v); save(); render(); },
   lock:el=>{ state.settings.lockLevel = el.dataset.v==="1"; save(); render(); },
+  rq:el=>{ runAns[el.dataset.q]=el.dataset.v;
+    if(RUN_Q.every(([q])=>runAns[q])){ const adv=runnerAdvice(runAns); state.runPick={date:todayStr(),key:adv.key,why:adv.why,answers:Object.assign({},runAns)}; runAns={}; planChanged(); save(); }
+    render(); },
+  rpick:el=>{ const p=state.runPick; if(!p||p.key===el.dataset.k) return; state.runPick=Object.assign({},p,{key:el.dataset.k,why:"Zelf gekozen. "+RUN_DAYS[el.dataset.k].why}); planChanged(); save(); render(); },
+  rreset:()=>{ runAns=Object.assign({},(state.runPick||{}).answers||{}); state.runPick=null; planChanged(); save(); render(); },
+  runner:el=>{ state.settings.runner=el.dataset.v==="1"; runAns={}; planChanged(); save(); render(); },
   focus:el=>{ const c=el.dataset.c, f=state.settings.focus; state.settings.focus = f.includes(c)?f.filter(x=>x!==c):Object.keys(CATS).filter(x=>x===c||f.includes(x)); planChanged(); save(); render(); },
   optmode:el=>{ state.settings.opt.mode=el.dataset.v; planChanged(); save(); render(); },
   optcat:el=>{ state.settings.opt.cat=el.dataset.c; planChanged(); save(); render(); },

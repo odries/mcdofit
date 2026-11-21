@@ -9,7 +9,10 @@ function poolList(pool){
   return keys.filter(k=>EX[k].cat===pool);
 }
 /* "push" en "pull" zijn bovenlijf-slots; voor titels, chips en focus tellen ze als bovenlijf */
-function slotCat(s){ return (s==="push"||s==="pull") ? "bovenlijf" : s; }
+function slotCat(s){
+  if(Array.isArray(s)) return EX[s[0]].cat; // loper-modus: slot = lijst oefeningen
+  return (s==="push"||s==="pull") ? "bovenlijf" : s;
+}
 function exAt(key,li){ const e=EX[key], raw=e.lv[li], l=typeof raw==="string"?{r:raw}:raw; return {n:l.n||e.n, r:l.r, note:l.note||"", easy:l.easy||""}; }
 
 /* Focus = wisselen: per focus-categorie wordt één niet-focus-slot vervangen
@@ -26,6 +29,7 @@ function applyFocus(slots,focus){
 /* Titel = het thema van de dag; staat er focus aan, dan staat dat er eerlijk bij */
 function dayTitle(slots,day){
   if(day && day.name){
+    if(Object.values(RUN_DAYS).includes(day)) return day.name; // loper-modus: geen focus
     const f=(state.settings.focus||[]).filter(c=>!day.name.toLowerCase().includes(CATS[c].short.toLowerCase()));
     return day.name+(f.length?" + "+f.map(c=>CATS[c].short.toLowerCase()).join(" & "):"");
   }
@@ -42,30 +46,53 @@ function composition(slots){
 
 /* De categorie-slots van een dag, rekening houdend met het gekozen aantal oefeningen en focus. */
 function exCount(){ return Math.max(OEFENINGEN_MIN,Math.min(OEFENINGEN_MAX,state.settings.count||OEFENINGEN_MIN)); }
+/* Welke dag geldt er? Loper-modus met een keuze voor vandaag → die avondsoort, anders de gewone thema-dag. */
+function runnerOn(){ return !!state.settings.runner; }
+function runnerPicked(){ const p=state.runPick; return runnerOn() && p && p.date===todayStr() && RUN_DAYS[p.key] ? p : null; }
+function activeDay(dayIdx){ const p=runnerPicked(); return p ? RUN_DAYS[p.key] : DAYS[dayIdx]; }
 function daySlots(dayIdx){
-  const day=DAYS[dayIdx];
-  return applyFocus(day.slots.concat(day.extra).slice(0,exCount()-2), state.settings.focus);
+  const day=activeDay(dayIdx);
+  const s=day.slots.concat(day.extra).slice(0,exCount()-2);
+  return runnerPicked() ? s : applyFocus(s, state.settings.focus); // focus geldt niet in de loper-modus (geen extra beenwerk op herstelavonden)
+}
+
+/* Loper-modus: de 3 antwoorden → welke avond. ran: nee|rustig|zwaar · legs: fris|oke|zwaar · tomorrow: ja|nee|onbekend */
+function runnerAdvice(a){
+  const t=todayStr();
+  const kracht=Object.keys(state.log).filter(d=>state.log[d].tag==="L").sort();
+  const last=kracht[kracht.length-1], since=last?daysBetween(last,t):99;
+  const week=kracht.filter(d=>daysBetween(d,t)<7).length;
+  if(a.legs==="zwaar") return {key:"H",why:"Je benen voelen zwaar: vanavond enkel herstel."};
+  if(a.ran==="zwaar") return {key:"H",why:"Na een lange of snelle run: vanavond enkel herstel."};
+  if(a.tomorrow==="ja") return a.ran==="nee" ? {key:"U",why:"Morgen een lange of snelle run: geen beenwerk vanavond, wel bovenlijf en core."}
+                                           : {key:"H",why:"Vandaag gelopen en morgen een lange of snelle run: vanavond enkel herstel."};
+  if(week>=2) return {key:"U",why:"Je deed de afgelopen 7 dagen al 2× lopers-kracht: vanavond bovenlijf en core."};
+  if(since<2) return {key:"U",why:"Gisteren lopers-kracht gedaan: je benen krijgen een dag rust, vanavond bovenlijf en core."};
+  if(a.tomorrow==="onbekend" && a.ran!=="nee") return {key:"U",why:"Vandaag gelopen en je weet nog niet wat morgen brengt: liever geen extra beenwerk."};
+  if(a.ran==="rustig") return {key:"L",why:"Na een rustige run is een korte krachtsessie ideaal: zware dagen zwaar, rustige dagen rustig."};
+  if(a.tomorrow==="onbekend") return {key:"L",why:"Niet gelopen en je benen zijn fris: een goede avond voor lopers-kracht. Wordt het morgen toch een lange run, hou die dan rustig."};
+  return {key:"L",why:"Een goede avond voor lopers-kracht: je benen zijn fris genoeg en morgen staat er niets zwaars."};
 }
 
 /* Rotatie: per categorie een teller (state.rot). Elk slot neemt de volgende oefening
    uit zijn categorie, nooit twee keer dezelfde op één dag. */
 function buildPlan(dayIdx){
-  const day=DAYS[dayIdx], li=curLevel()-1, S=state.settings;
+  const day=activeDay(dayIdx), li=curLevel()-1, S=state.settings, runner=!!runnerPicked();
   const slots=daySlots(dayIdx);
   const rot=Object.assign({},state.rot), used=new Set(), items=[];
   // opener en afsluiter komen uit de lijst van de dag (passend bij het thema), met een eigen teller per dag
-  const take=(pool,opt)=>{
-    const themed=(pool==="open"||pool==="close") && day[pool];
-    const list=themed?day[pool]:poolList(pool), rk=themed?pool+":"+day.tag:pool, i=rot[rk]||0; let key=null;
+  const take=(pool,opt,si)=>{
+    const themed=(pool==="open"||pool==="close") && day[pool], arr=Array.isArray(pool);
+    const list=themed?day[pool]:arr?pool:poolList(pool), rk=themed?pool+":"+day.tag:arr?"r:"+day.tag+":"+(opt?"opt":si):pool, i=rot[rk]||0; let key=null;
     for(let k=0;k<list.length;k++){ const c=list[(i+k)%list.length]; if(!used.has(c)){ key=c; rot[rk]=i+k+1; break; } }
     if(!key){ key=list[i%list.length]; rot[rk]=i+1; }
     used.add(key);
-    items.push(Object.assign({key,pool,cat:EX[key].cat,opt:!!opt},exAt(key,li)));
+    items.push(Object.assign({key,pool:arr?null:pool,cat:EX[key].cat,opt:!!opt},exAt(key,li)));
   };
   take("open");
-  slots.forEach(c=>take(c));
+  slots.forEach((c,si)=>take(c,false,si));
   const o=S.opt;
-  if(o.mode==="auto") take(day.opt,true);
+  if(o.mode==="auto" || (runner && o.mode!=="off")) take(day.opt,true); // loper-modus: de avond kiest zelf een passende optionele oefening
   else if(o.mode==="cat") take(o.cat,true);
   else if(o.mode==="ex" && EX[o.ex]) items.push(Object.assign({key:o.ex,pool:null,cat:EX[o.ex].cat,opt:true},exAt(o.ex,li)));
   take("close");
@@ -86,7 +113,8 @@ function freshState(){
   return {
     log:{}, rest:{}, best:0, maxHit:false, today:null, dayIdx:0, checks:{},
     rot:{}, lvl:{level:1,prog:0,resetNote:null}, lastSession:null,
-    settings:{lockLevel:false, count:OEFENINGEN_MIN, focus:[], opt:{mode:"auto",cat:"benen",ex:"squat"}, theme:"system"}
+    runPick:null, // loper-modus: {date, key, why, answers}
+    settings:{runner:false, lockLevel:false, count:OEFENINGEN_MIN, focus:[], opt:{mode:"auto",cat:"benen",ex:"squat"}, theme:"system"}
   };
 }
 let state=freshState();

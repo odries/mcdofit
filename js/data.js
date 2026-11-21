@@ -32,6 +32,7 @@ const EX={
   wallsit:{cat:"benen",n:"Wall sit",lv:[{r:"20 sec",easy:"minder diep zakken"},"25 sec","30 sec","40 sec","45 sec","50 sec"]},
   calf:{cat:"benen",n:"Calf raises",lv:["12×","15×",{r:"15×",note:"traag, 2 tellen boven"},{n:"Single-leg calf raises",r:"12× p/been"},{n:"Single-leg calf raises",r:"14× p/been"},{n:"Single-leg calf raises",r:"16× p/been"}]},
   stepup:{cat:"benen",n:"Step-ups",lv:[{r:"6× p/been",easy:"lage trede, steun aan de leuning"},"8× p/been","10× p/been",{r:"10× p/been",note:"traag: 3 tellen zakken"},"12× p/been",{r:"12× p/been",note:"hogere trede"}]},
+  soleus:{cat:"benen",n:"Kuitheffen met gebogen knie",lv:["12×","15×",{r:"15×",note:"traag, 2 tellen boven"},{n:"Eenbenig kuitheffen met gebogen knie",r:"10× p/been"},{n:"Eenbenig kuitheffen met gebogen knie",r:"12× p/been"},{n:"Eenbenig kuitheffen met gebogen knie",r:"15× p/been",note:"traag"}]},
   tibraise:{cat:"benen",n:"Tib raises",lv:[{r:"10×",easy:"voeten dichter bij de muur"},"12×","15×",{r:"15×",note:"2 tellen vasthouden boven"},{r:"15×",note:"voeten verder van de muur"},{n:"Single-leg tib raises",r:"10× p/been"}]},
   /* ---- Billen/heupen (heup-dominant + heupstabiliteit) ---- */
   glute:{cat:"billen",n:"Glute bridge",lv:["10×","12×","14×",{n:"Single-leg glute bridge",r:"8× p/been"},{n:"Single-leg glute bridge",r:"10× p/been"},{n:"Single-leg glute bridge",r:"12× p/been"}]},
@@ -62,6 +63,7 @@ const EX={
   shoulderroll:{cat:"mobi",sub:"open",n:"Arm circles & shoulder rolls",lv:["20 sec","20 sec","30 sec","30 sec","30 sec","30 sec"]},
   openbook:{cat:"mobi",sub:"open",n:"Open book",lv:["5× p/kant","6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
   hipopener:{cat:"mobi",sub:"open",n:"Hip openers (knie-cirkels)",lv:["6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
+  ankles:{cat:"mobi",sub:"open",n:"Enkelcirkels",lv:["10× p/kant","10× p/kant","12× p/kant","12× p/kant","15× p/kant","15× p/kant"]},
   legswings:{cat:"mobi",sub:"open",n:"Beenzwaaien",lv:["10× p/been","10× p/been","12× p/been","12× p/been","12× p/been","12× p/been"]},
   /* ---- Mobiliteit: afsluiters ---- */
   hipflexor:{cat:"mobi",sub:"close",n:"Hip flexor stretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
@@ -73,6 +75,9 @@ const EX={
   crossbody:{cat:"mobi",sub:"close",n:"Schouderstretch over de borst",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
   childs:{cat:"mobi",sub:"close",n:"Child's pose",lv:["30 sec","30 sec","30 sec","30 sec","40 sec","40 sec"]},
   cobra:{cat:"mobi",sub:"close",n:"Cobra",lv:["20 sec","20 sec","30 sec","30 sec","30 sec","30 sec"]},
+  soleusstretch:{cat:"mobi",sub:"close",n:"Kuitstretch met gebogen knie",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
+  hip9090:{cat:"mobi",sub:"close",n:"90/90-heupwissel",lv:["5× p/kant","6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
+  legsup:{cat:"mobi",sub:"close",n:"Benen tegen de muur",lv:["60 sec","60 sec","90 sec","90 sec","120 sec","120 sec"]},
   spinaltwist:{cat:"mobi",sub:"close",n:"Liggende rugdraai",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
 };
 
@@ -129,6 +134,12 @@ const INFO={
   "Quad stretch":"Sta rechtop, pak je enkel en trek je hiel naar je bil, knieën naast elkaar. Rek vooraan het dijbeen. Steun met een hand voor je evenwicht. Dan wisselen.",
   "Borststretch":"Vouw je handen achter je rug samen en til ze licht op terwijl je je borst opent en schouders naar achter brengt. Rekt borst en voorkant schouders.",
   "Schouderstretch over de borst":"Breng één gestrekte arm voor je borst naar de andere kant en trek hem met je andere hand zacht dichter tegen je aan, schouder laag. Rekt achterkant schouder. Dan wisselen.",
+  "Kuitheffen met gebogen knie":"Sta met je voorvoeten op een trede, knieën licht gebogen (en zo houden). Duw je hielen omhoog en zak traag. De gebogen knie traint je diepe kuitspier (soleus), die bij het lopen veel opvangt. Steun met een hand.",
+  "Eenbenig kuitheffen met gebogen knie":"Zoals kuitheffen met gebogen knie, maar op één been. Knie licht gebogen houden, traag omhoog en omlaag. Reps per been. Steun met een hand aan de muur.",
+  "Enkelcirkels":"Sta op één been (hand aan de muur) of zit, en draai je voet in trage, grote cirkels: eerst de ene richting, dan de andere. Maakt je enkels los. Reps per kant.",
+  "Kuitstretch met gebogen knie":"Zoals de gewone kuitstretch tegen de muur, maar buig nu de knie van je achterste been terwijl de hiel op de grond blijft. Je voelt de rek lager in je kuit, bij de achillespees. Dan wisselen.",
+  "90/90-heupwissel":"Zit op de grond, knieën gebogen, voeten iets breder dan je heupen. Laat beide knieën traag naar één kant zakken tot ze allebei ongeveer 90° vormen, dan naar de andere kant. Romp rechtop, eventueel met je handen achter je. Maakt je heupen los.",
+  "Benen tegen de muur":"Lig op je rug met je billen dicht tegen een muur en leg je benen gestrekt tegen de muur omhoog. Armen ontspannen naast je, rustig ademen. Laat je benen herstellen na een dag lopen.",
   "Liggende rugdraai":"Lig op je rug, armen gespreid. Laat je gebogen knieën traag naar één kant zakken terwijl je schouders op de grond blijven. Rek in onderrug en romp. Dan de andere kant."
 };
 
@@ -142,6 +153,29 @@ const INFO={
    Aantal oefeningen (instelling, 7–12): opener + afsluiter + (aantal − 2) slots; daarboven
    worden de "extra" slots in volgorde bijgenomen.
    ===================================================================== */
+/* =====================================================================
+   LOPER-MODUS (instelling "Ik loop veel")
+   In plaats van de 4 thema-dagen kiest de app elke avond één van deze drie,
+   op basis van 3 vragen (zie runnerAdvice in logic.js).
+   Een slot is hier een lijst oefeningen waaruit geroteerd wordt, of een categorie zoals "push".
+   ===================================================================== */
+const RUN_DAYS={
+  H:{tag:"H",name:"Herstel",why:"Rustig losmaken: heupen, kuiten, enkels en rug. Niets zwaars.",
+     open:["catcow","ankles","hipopener"],
+     slots:[["hip9090","openbook"],["calfstretch","soleusstretch"],["figure4","hipflexor"],["quad","hamstring"],["spinaltwist","childs"]],
+     extra:[["cobra","crossbody"],["hamstring","quad"],["hipflexor","figure4"],["childs","spinaltwist"],["openbook","hip9090"]],
+     opt:["chest","crossbody"], close:["legsup"]},
+  L:{tag:"L",name:"Lopers-kracht",why:"Kuiten, scheen, heupen en core: maakt je benen sterker tegen de belasting van het lopen. Traag en gecontroleerd.",
+     open:["legswings","ankles","hipopener"],
+     slots:[["soleus","calf"],["tibraise"],["glute","sldl"],["clamshell","legraise"],["sideplank","deadbug"]],
+     extra:[["stepup","lunge"],["birddog","plank"],["calf","soleus"],["sldl","glute"],["hollow","deadbug"]],
+     opt:["plank","birddog"], close:["calfstretch","soleusstretch","hipflexor","figure4"]},
+  U:{tag:"U",name:"Bovenlijf & core",why:"Sterk blijven zonder je benen te belasten.",
+     open:["shoulderroll","openbook","catcow"],
+     slots:["push","pull","core","pull","core"], extra:["push","core","pull","core","push"],
+     opt:"core", close:["chest","crossbody","childs","cobra"]},
+};
+
 const DAYS=[
   {tag:"A",name:"Benen & billen", slots:["benen","billen","benen","core","pull"], extra:["billen","push","core","benen","core"], opt:"core",
    open:["legswings","hipopener","wgs"], close:["hamstring","quad","calfstretch","figure4","hipflexor"]},

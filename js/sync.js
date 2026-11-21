@@ -19,7 +19,7 @@ function fitSummary(){
     v:1, updated:new Date().toISOString(), day:t,
     streak:computeStreak(), best:state.best||0, total:total(),
     level:L.level, prog:L.prog, need:needFor(L.level), locked:!!state.settings.lockLevel,
-    todayDone:!!done, todayTitle: done ? done.title : dayTitle(daySlots(state.dayIdx),DAYS[state.dayIdx]),
+    todayDone:!!done, todayTitle: done ? done.title : (runnerOn() && !runnerPicked()) ? "loper-modus, nog te kiezen" : buildPlan(state.dayIdx).title,
     week, log, rest:Object.keys(state.rest),
     backup:makeBackup()   // volledige back-up: zo kan je na opnieuw installeren alles terughalen
   };

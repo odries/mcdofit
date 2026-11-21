@@ -105,7 +105,7 @@ header.top{display:flex;align-items:center;gap:12px;margin:2px 4px 14px}
 .mm .bar{height:6px;border-radius:99px;background:var(--soft);margin-top:10px;overflow:hidden}
 .mm .bar i{display:block;height:100%;background:var(--fg);border-radius:99px}
 .tt{font-size:36px;font-weight:500;letter-spacing:-.04em;line-height:1.04;margin:0 0 12px}
-.workout .btn.big{margin-top:14px}
+.workout .btn.big{margin-top:12px;padding-top:16px;padding-bottom:16px}
 .done-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .done-row .tt{margin:0}
 .check{width:56px;height:56px;border-radius:50%;background:var(--fg);color:var(--tbg,var(--bg));display:grid;place-items:center;font-size:26px;font-weight:600;flex:0 0 auto}
@@ -189,6 +189,10 @@ header.top{display:flex;align-items:center;gap:12px;margin:2px 4px 14px}
 .seg.six{display:grid;grid-template-columns:repeat(6,1fr)}
 .seg.six button{padding:11px 0;font-size:16px}
 .seg.cats button.on{background:var(--cc);color:var(--cf)}
+.seg.qrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg.qrow button{padding:8px 4px;min-height:38px;font-size:13.5px}
+.seg.runrow{display:grid;grid-template-columns:1fr 1fr 1.5fr 44px;gap:6px;margin-top:8px}
+.seg.runrow button{padding:6px 4px;min-height:38px;font-size:13px}
 select.sel{width:100%;appearance:none;-webkit-appearance:none;border:0;border-radius:16px;background-color:var(--field);color:var(--fg);font:500 14px var(--font);padding:14px 44px 14px 16px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 24px) 50%,calc(100% - 18px) 50%;background-size:6px 6px;background-repeat:no-repeat}
 select.sel option{background:#1d1d1f;color:#f3eee4}
 input.fld{width:100%;border:0;border-radius:16px;background:var(--field);color:var(--fg);font:500 14px var(--font);padding:14px 16px;outline:none}
