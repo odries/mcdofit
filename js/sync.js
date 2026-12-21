@@ -21,6 +21,8 @@ function fitSummary(){
     level:L.level, prog:L.prog, need:needFor(L.level), locked:!!state.settings.lockLevel,
     todayDone:!!done, todayTitle: done ? done.title : (runnerOn() && !runnerPicked()) ? "loper-modus, nog te kiezen" : buildPlan(state.dayIdx).title,
     week, log, rest:Object.keys(state.rest),
+    blessure:Object.fromEntries(Object.entries(state.injury).filter(([d])=>d>=addDays(t,-60)).map(([d,e])=>[d,{pijn:e.pain,notitie:e.note}])),
+    heup:Object.keys(state.hip).filter(d=>d>=addDays(t,-60)).sort(),
     backup:makeBackup()   // volledige back-up: zo kan je na opnieuw installeren alles terughalen
   };
 }

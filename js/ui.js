@@ -38,7 +38,28 @@ function render(){
 }
 
 /* "Dag A · Benen & billen", maar avonden uit de loper-modus gewoon bij naam */
-function dayLabel(tag,title){ return RUN_DAYS[tag] ? title : "Dag "+tag+" · "+title; }
+function dayLabel(tag,title){ return RUN_DAYS[tag] || tag===HIP.tag ? title : "Dag "+tag+" · "+title; }
+
+/* ---------- Heup-herstel en blessurenotitie ---------- */
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+function hipTile(){
+  const done=!!state.hip[todayStr()];
+  return `<section class="tile t-peach">
+    <div class="tl"><span>Heup-herstel</span><span>${done?"✓ vandaag gedaan":"~"+HIP.min+" min"}</span></div>
+    <div class="hint" style="margin:0">${HIP.rule}</div>
+    <div class="btnrow"><button class="btn primary" data-act="hip">${done?"Nog eens":"Start heup-herstel"}</button></div>
+  </section>`;
+}
+function painLabel(p){ return p===null||p===undefined ? "niet ingevuld" : p+"/10"; }
+function injuryTile(){
+  const e=state.injury[todayStr()]||{pain:null,note:""};
+  return `<section class="tile">
+    <div class="tl"><span>Blessure / notitie</span><span id="painv">${painLabel(e.pain)}</span></div>
+    <input type="range" class="range" id="pain" min="0" max="10" step="1" value="${e.pain===null?0:e.pain}" aria-label="Pijn van 0 tot 10">
+    <div class="range-ends"><span>0 · geen pijn</span><span></span><span>10</span></div>
+    <textarea class="fld" id="injnote" rows="2" maxlength="300" placeholder="bv. heup bij elke stap, knie in bed" style="margin-top:10px;resize:vertical">${esc(e.note)}</textarea>
+  </section>`;
+}
 
 /* ---------- Loper-modus: 3 vragen ---------- */
 let runAns={};
@@ -54,12 +75,13 @@ function runnerQuestions(){
 
 /* ---------- Vandaag ---------- */
 function renderToday(){
-  const t=todayStr(), done=state.log[t], streak=computeStreak(), L=state.lvl, need=needFor(L.level), rest=!!state.rest[t];
+  const t=todayStr(), done=mainDone(t), streak=computeStreak(), L=state.lvl, need=needFor(L.level), rest=!!state.rest[t];
   const ask=runnerOn() && !done && !runnerPicked();
   const view=done||(ask?null:buildPlan(state.dayIdx));
   const nextIdx=(state.dayIdx+1)%DAYS.length, nextTitle=runnerOn()?"kies je opnieuw na 3 vragen":dayTitle(daySlots(nextIdx),DAYS[nextIdx]);
   const greet = done ? "Gedaan voor vandaag. <b>Sterk werk.</b>"
     : rest ? "Joker vandaag. <b>Rust telt ook.</b>"
+    : state.hip[t] ? "Heup verzorgd. <b>Goed bezig.</b>"
     : streak>0 ? "Hou de reeks vast. <b>Nog één sessie.</b>"
     : "Nog niks gedaan vandaag. <b>Tijd om te bewegen.</b>";
   const lvlK = state.settings.lockLevel ? "niveau · vast" : L.level>=MAX ? "niveau · max" : `niveau · ${L.prog}/${need}`;
@@ -99,7 +121,7 @@ function renderToday(){
         :`<div class="hint">${view.items.filter(i=>!i.opt).length} oefeningen${view.items.some(i=>i.opt)?" + 1 optioneel":""} · ~${Math.round(view.items.length*1.25)} min · morgen: ${nextTitle}</div>`}
     </section>`;
   }
-  h+=`</div>`;
+  h+=hipTile()+injuryTile()+`</div>`;
   document.getElementById("p-today").innerHTML=h;
 }
 
@@ -107,7 +129,7 @@ function renderToday(){
 function renderSheet(){
   const host=document.getElementById("sheet");
   if(!sheetOpen){ host.hidden=true; host.innerHTML=""; syncScroll(); return; }
-  const t=todayStr(), done=state.log[t], view=done||buildPlan(state.dayIdx);
+  const t=todayStr(), done=mainDone(t), view=done||buildPlan(state.dayIdx);
   const left=view.items.filter((it,j)=>!it.opt && !state.checks[j]).length;
   let h=`<div class="ov-top"><button class="iconbtn" data-act="sheetclose" aria-label="Terug">${CHEV}</button>
     <div class="ov-title">${done?"Wat je deed":"Snel afvinken"}</div><span class="ov-count">${done?"✓ KLAAR":left+" TE GAAN"}</span></div>
@@ -175,6 +197,9 @@ function renderCal(){
     det+=`<div class="hint">${d===t?"Nog geen sessie vandaag.":"Geen sessie."}${restCountInWeek(d)<1?" Eén joker per week (ma–zo) beschermt je reeks.":" De joker van deze week is al gebruikt."}</div>`;
     if(restCountInWeek(d)<1) det+=`<div class="btnrow"><button class="btn primary" data-act="joker" data-d="${d}">Joker inzetten</button></div>`;
   }
+  const inj=state.injury[d];
+  if(inj) det+=`<div class="hint">Blessure: pijn ${painLabel(inj.pain)}${inj.note?" · "+esc(inj.note):""}</div>`;
+  if(state.hip[d] && entry && entry.tag!==HIP.tag) det+=`<div class="hint">✓ Ook heup-herstel gedaan.</div>`;
   h+=`<section class="tile t-cream">${det}</section>`;
 
   const un=unlockedIds();
@@ -308,8 +333,12 @@ function timerFor(it){
   const sec=+m[1];
   return {sec, rem:sec, sides:/p\/(kant|been)/.test(it.r)?2:1, side:1, run:false, fin:false, endAt:0, last:null};
 }
+function openHip(){
+  G={items:HIP.items, i:0, replay:false, hip:true, skipped:{}, result:null, timer:timerFor(HIP.items[0])};
+  wakeOn(); renderGuided();
+}
 function openGuided(){
-  const t=todayStr(), done=state.log[t];
+  const t=todayStr(), done=mainDone(t);
   const items=done?done.items:buildPlan(state.dayIdx).items;
   let i=0;
   if(!done){ const k=items.findIndex((it,j)=>!state.checks[j]); i=k<0?0:k; }
@@ -321,7 +350,8 @@ function gGo(i){
   clearInterval(gIv);
   G.i=i;
   if(G.i>=G.items.length){
-    if(!G.replay){ G.items.forEach((it,j)=>{ if(!it.opt) state.checks[j]=true; }); G.result=complete(); }
+    if(G.hip) G.result=completeHip(G.items.filter((it,j)=>!G.skipped[j]));
+    else if(!G.replay){ G.items.forEach((it,j)=>{ if(!it.opt) state.checks[j]=true; }); G.result=complete(); }
     beep(880,.15); setTimeout(()=>beep(1320,.3),160); buzz([100,60,200]);
   } else G.timer=timerFor(G.items[G.i]);
   renderGuided();
@@ -405,7 +435,7 @@ function renderGuided(){
 /* =====================================================================
    ACTIES (één centrale click-handler)
    ===================================================================== */
-function planChanged(){ if(!state.log[todayStr()]) state.checks={}; infoOpen={}; }
+function planChanged(){ if(!mainDone(todayStr())) state.checks={}; infoOpen={}; }
 function isDark(){ const th=state.settings.theme; return th==="dark" || (th==="system" && !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches)); }
 const ACT={
   tab:el=>{ tab=el.dataset.tab; infoOpen={}; render(); window.scrollTo(0,0); },
@@ -453,8 +483,9 @@ const ACT={
     infoOpen={}; celebrate=null; save(); render();
   },
   gclose:()=>closeGuided(),
-  gnext:()=>{ if(sliding) return; if(!G.replay) state.checks[G.i]=true; save(); slide(G.i+1,()=>gGo(G.i+1)); },
-  gskip:()=>{ if(sliding) return; if(!G.replay) delete state.checks[G.i]; save(); slide(G.i+1,()=>gGo(G.i+1)); },
+  gnext:()=>{ if(sliding) return; if(G.hip) delete G.skipped[G.i]; else if(!G.replay) state.checks[G.i]=true; save(); slide(G.i+1,()=>gGo(G.i+1)); },
+  gskip:()=>{ if(sliding) return; if(G.hip) G.skipped[G.i]=true; else if(!G.replay) delete state.checks[G.i]; save(); slide(G.i+1,()=>gGo(G.i+1)); },
+  hip:()=>openHip(),
   gprev:()=>{ if(sliding) return; const p=Math.max(0,G.i-1); slide(p,()=>gGo(p)); },
   gtimer:()=>gToggleTimer(),
   syncsave:async()=>{ const v=(document.getElementById("synctoken")||{}).value||""; if(!v.trim()) return; setSyncCfg({token:v.trim()}); render(); const r=await syncNow(); render(); if(r.pending&&total()===0&&syncCfg().pending&&syncCfg().pending.full&&confirm("Er staat een back-up met "+syncCfg().pending.total+" sessies op GitHub. Nu terughalen?")){ try{ await restoreFromGist(); }catch(e){ alert(e.message); } render(); } },
@@ -471,12 +502,16 @@ document.addEventListener("click",e=>{
 });
 // schuifregelaar: getal live bijwerken tijdens het slepen, opslaan bij loslaten
 document.addEventListener("input",e=>{
+  if(e.target.id==="pain"){ document.getElementById("painv").textContent=painLabel(+e.target.value); return; }
   if(e.target.id!=="count") return;
   const v=+e.target.value;
   document.getElementById("countv").textContent=v;
   document.getElementById("countmin").textContent="~"+Math.round(v*1.25)+" min";
 });
 document.addEventListener("change",e=>{
+  // blessurenotitie: meteen bewaren, zonder het scherm te hertekenen (dan blijft je cursor staan)
+  if(e.target.id==="pain"){ setInjury({pain:+e.target.value}); return; }
+  if(e.target.id==="injnote"){ setInjury({note:e.target.value.trim()}); return; }
   if(e.target.id==="count"){ state.settings.count=+e.target.value; planChanged(); save(); render(); return; }
   if(e.target.id==="optex"){ state.settings.opt.ex=e.target.value; planChanged(); save(); render(); }
 });

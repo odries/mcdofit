@@ -114,6 +114,8 @@ function freshState(){
     log:{}, rest:{}, best:0, maxHit:false, today:null, dayIdx:0, checks:{},
     rot:{}, lvl:{level:1,prog:0,resetNote:null}, lastSession:null,
     runPick:null, // loper-modus: {date, key, why, answers}
+    hip:{},       // dagen waarop de heup-herstelsessie is gedaan
+    injury:{},    // blessure/notitie per dag: {pain: 0-10 of null, note}
     settings:{runner:false, lockLevel:false, count:OEFENINGEN_MIN, focus:[], opt:{mode:"auto",cat:"benen",ex:"squat"}, theme:"system"}
   };
 }
@@ -191,9 +193,34 @@ function freshen(){
 }
 
 let celebrate=null; // {gained, levelUp} — enkel in geheugen, voor het feestje na voltooien
+/* De gewone sessie van een dag. Heup-herstel telt mee voor je reeks, maar blokkeert de gewone workout niet. */
+function mainDone(d){ const e=state.log[d]; return e && e.tag!==HIP.tag ? e : null; }
+
+/* Heup-herstel afgerond: is er nog geen sessie vandaag, dan telt dit als sessie (zonder niveau-opbouw). */
+function completeHip(items){
+  const t=todayStr(), before=unlockedIds();
+  state.hip[t]=true;
+  if(!state.log[t]){
+    checkInactivity();
+    delete state.rest[t];
+    state.log[t]={tag:HIP.tag,title:HIP.name,slots:["billen","mobi"],lvl:curLevel(),
+      items:items.map(it=>({key:it.key,pool:null,cat:it.cat,opt:!!it.opt,n:it.n,r:it.r,note:it.note||"",easy:""}))};
+    state.lastSession=t; state.lvl.resetNote=null;
+    state.best=Math.max(state.best,computeStreak());
+  }
+  celebrate={gained:unlockedIds().filter(id=>!before.includes(id)), levelUp:0};
+  save();
+  return celebrate;
+}
+function setInjury(patch){
+  const t=todayStr(), cur=Object.assign({pain:null,note:""},state.injury[t],patch);
+  if(cur.pain===null && !cur.note) delete state.injury[t]; else state.injury[t]=cur;
+  save();
+}
+
 function complete(){
   const t=todayStr();
-  if(state.log[t]) return null;
+  if(mainDone(t)) return null;
   const plan=buildPlan(state.dayIdx), before=unlockedIds(), lvlBefore=state.lvl.level;
   checkInactivity();
   delete state.rest[t];

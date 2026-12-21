@@ -82,6 +82,13 @@ const EX={
 };
 
 const INFO={
+  "Billen aanspannen":"Op je rug, knieën gebogen, voeten plat. Knijp je billen samen zonder je heupen op te tillen, hou vast en laat los. Blijf rustig doorademen.",
+  "Bruggetje":"Op je rug, knieën gebogen, voeten op heupbreedte. Span je billen aan en til je heupen tot schouder, heup en knie op één lijn liggen. Kort vasthouden, traag zakken. Niet te hoog als dat pijn doet.",
+  "Knieën naar buiten duwen":"Op je rug of zittend, knieën gebogen. Duw je knieën naar buiten tegen een elastiek of tegen je handen, zonder dat ze echt bewegen. Rustig opbouwen en weer lossen.",
+  "Knie naar borst":"Op je rug. Trek één knie zacht richting je borst tot je een lichte rek voelt, niet verder. Laat rustig zakken. Dan het andere been.",
+  "Bruggetje hoger of op één been":"Een bruggetje met de heupen wat hoger, of op één been met het andere been gestrekt. Bekken recht houden. Ga terug naar het gewone bruggetje als de heup protesteert.",
+  "Zijplank op knieën":"Lig op je zij, steun op je onderarm en je onderste knie. Til je heup tot je romp recht is en hou vast.",
+  "Op één been staan":"Sta op één been, knie een heel klein beetje gebogen, bekken recht. Hou een muur of stoel binnen bereik.",
   "Cat-cow":"Op handen en knieën. Wissel traag tussen holle rug (kijk omhoog) en bolle rug (kin naar de borst), mee op je adem. Losmaker voor de rug.",
   "Squats":"Voeten op heupbreedte. Zak alsof je op een stoel gaat zitten: heupen naar achter, knieën volgen de tenen, rug recht. Duw via je hielen weer omhoog.",
   "Split squats":"Sta in een schrede: één voet voor, één achter. Zak recht naar beneden tot de achterste knie bijna de grond raakt, duw via de voorste hiel omhoog. Reps per been. Steun eventueel met een hand.",
@@ -186,6 +193,23 @@ const DAYS=[
   {tag:"D",name:"Full body", slots:["benen","push","billen","pull","core"], extra:["core","benen","pull","push","billen"], opt:"core",
    open:["wgs","catcow","legswings","shoulderroll"], close:["hipflexor","chest","hamstring","childs","figure4"]},
 ];
+
+/* =====================================================================
+   HEUP-HERSTEL — losse sessie van ±15 min, buiten de dagrotatie en los van je niveau.
+   Alles pijnvrij (max 2–3 op 10). De "opt"-oefeningen zijn fase 2: overslaan mag.
+   ===================================================================== */
+const HIP={tag:"R",name:"Heup-herstel",min:15,
+  rule:"Alles pijnvrij: maximaal 2 à 3 op 10. Doet het meer pijn, stop dan met die oefening.",
+  items:[
+    {key:"hip_squeeze",cat:"billen",n:"Billen aanspannen",r:"10×",note:"in ruglig · 5 tellen vasthouden"},
+    {key:"hip_bridge",cat:"billen",n:"Bruggetje",r:"10×",note:"2 reeksen · 2 tellen boven"},
+    {key:"hip_abduct",cat:"billen",n:"Knieën naar buiten duwen",r:"5×",note:"telkens 10 tellen duwen, tegen een elastiek of je handen"},
+    {key:"hip_clam",cat:"billen",n:"Clamshells",r:"10× p/kant",note:"2 reeksen"},
+    {key:"hip_knee",cat:"mobi",n:"Knie naar borst",r:"10× p/been",note:"rustig, niet forceren"},
+    {key:"hip_bridge2",cat:"billen",n:"Bruggetje hoger of op één been",r:"8×",note:"fase 2: enkel als alles pijnvrij gaat",opt:true},
+    {key:"hip_plank",cat:"core",n:"Zijplank op knieën",r:"20 sec p/kant",note:"fase 2 · 3 reeksen van 15–20 sec",opt:true},
+    {key:"hip_balance",cat:"benen",n:"Op één been staan",r:"30 sec p/been",note:"fase 2 · 3 reeksen",opt:true},
+  ]};
 
 /* =====================================================================
    ACHIEVEMENTS
