@@ -1,5 +1,8 @@
-/* MCDO FIT — data: instelbare getallen, oefeningen, uitleg, dagen en achievements.
-   Dit is het bestand om aan te passen als je oefeningen wilt toevoegen of wijzigen. */
+/* MCDO FIT — data: instelbare getallen, oefeningen, uitleg, sessies en achievements.
+   Dit is het bestand om aan te passen als je oefeningen wilt toevoegen of wijzigen.
+
+   Vaste termen: Session = één volledige training · Block = groep oefeningen (Warm-up, Strength, Core,
+   Mobility, Cool-down) · Exercise = één beweging · altijd sets × reps (of seconden) met rust in seconden. */
 
 /* =====================================================================
    INSTELBARE CONSTANTEN
@@ -10,219 +13,249 @@ const MAX = 6;
 const OEFENINGEN_MIN = 7, OEFENINGEN_MAX = 12; // bereik van de schuifregelaar (incl. opener en afsluitstretch)
 const KEY = "mcdofit:v2";
 
+const BLOCKS = ["Warm-up","Strength","Core","Mobility","Cool-down"]; // volgorde binnen een sessie
+const REST = {Strength:30, Core:20};  // rust in seconden voor de gewone sessies (de andere blocks: geen rust)
+const OWN_STEP = 5;                   // Hip Rehab en Glutes & Core: zoveel pijnvrije sessies per niveau
+const PAIN_MAX = 3;                   // een dag met meer pijn telt niet mee voor dat niveau
+
 /* =====================================================================
    CATEGORIEËN & OEFENINGEN
    Elke oefening: cat (categorie), n (naam), lv (6 niveaus).
-   Een niveau is "reps" of {r, n?, note?, easy?} — n overschrijft de naam (bv. Split squats).
+   Een niveau is "reps" of {r, n?, note?, easy?} — n overschrijft de naam (bv. Split Squat).
+   Reps zijn per set: "10", "8 per leg", "20 s", "15 s per side".
    Bovenlijf heeft sub: "push" (duwen) of "pull" (trekken), zodat een dag altijd beide kan krijgen.
    Mobiliteit heeft sub: "open" (opwarmer) of "close" (afsluitstretch); welke er komen, bepaalt de dag (zie DAYS).
+   De interne sleutels (benen, billen, …) blijven Nederlands: ze zitten in je opgeslagen instellingen.
    ===================================================================== */
 const CATS={
-  benen:{label:"Benen",short:"Benen"},
-  billen:{label:"Billen/heupen",short:"Billen"},
-  core:{label:"Core & rug",short:"Core"},
-  bovenlijf:{label:"Bovenlijf",short:"Bovenlijf"},
-  mobi:{label:"Mobiliteit/stretch",short:"Mobiliteit"},
+  benen:{label:"Legs",short:"Legs"},
+  billen:{label:"Glutes & Hips",short:"Glutes"},
+  core:{label:"Core & Back",short:"Core"},
+  bovenlijf:{label:"Upper Body",short:"Upper Body"},
+  mobi:{label:"Mobility & Stretching",short:"Mobility"},
 };
 
 const EX={
-  /* ---- Benen (knie-dominant + onderbeen) ---- */
-  squat:{cat:"benen",n:"Squats",lv:[{r:"8×",easy:"tot op een stoel zakken"},"10×",{r:"10×",note:"traag: 3 tellen zakken"},{r:"12×",note:"traag: 3 tellen zakken"},{n:"Split squats",r:"8× p/been",easy:"steun met een hand"},{n:"Split squats",r:"10× p/been"}]},
-  lunge:{cat:"benen",n:"Reverse lunges",lv:[{r:"6× p/been",easy:"steun met een hand"},"8× p/been","10× p/been",{r:"10× p/been",note:"traag"},"12× p/been",{r:"12× p/been",note:"traag"}]},
-  wallsit:{cat:"benen",n:"Wall sit",lv:[{r:"20 sec",easy:"minder diep zakken"},"25 sec","30 sec","40 sec","45 sec","50 sec"]},
-  calf:{cat:"benen",n:"Calf raises",lv:["12×","15×",{r:"15×",note:"traag, 2 tellen boven"},{n:"Single-leg calf raises",r:"12× p/been"},{n:"Single-leg calf raises",r:"14× p/been"},{n:"Single-leg calf raises",r:"16× p/been"}]},
-  stepup:{cat:"benen",n:"Step-ups",lv:[{r:"6× p/been",easy:"lage trede, steun aan de leuning"},"8× p/been","10× p/been",{r:"10× p/been",note:"traag: 3 tellen zakken"},"12× p/been",{r:"12× p/been",note:"hogere trede"}]},
-  soleus:{cat:"benen",n:"Kuitheffen met gebogen knie",lv:["12×","15×",{r:"15×",note:"traag, 2 tellen boven"},{n:"Eenbenig kuitheffen met gebogen knie",r:"10× p/been"},{n:"Eenbenig kuitheffen met gebogen knie",r:"12× p/been"},{n:"Eenbenig kuitheffen met gebogen knie",r:"15× p/been",note:"traag"}]},
-  tibraise:{cat:"benen",n:"Tib raises",lv:[{r:"10×",easy:"voeten dichter bij de muur"},"12×","15×",{r:"15×",note:"2 tellen vasthouden boven"},{r:"15×",note:"voeten verder van de muur"},{n:"Single-leg tib raises",r:"10× p/been"}]},
-  /* ---- Billen/heupen (heup-dominant + heupstabiliteit) ---- */
-  glute:{cat:"billen",n:"Glute bridge",lv:["10×","12×","14×",{n:"Single-leg glute bridge",r:"8× p/been"},{n:"Single-leg glute bridge",r:"10× p/been"},{n:"Single-leg glute bridge",r:"12× p/been"}]},
-  sldl:{cat:"billen",n:"Single-leg deadlift",lv:[{r:"6× p/been",easy:"tik met je vrije teen de grond aan"},"8× p/been","10× p/been",{r:"10× p/been",note:"traag: 3 tellen zakken"},"12× p/been",{r:"12× p/been",note:"traag, 2 tellen onderaan"}]},
-  kickback:{cat:"billen",n:"Glute kickbacks",lv:["10× p/been","12× p/been",{r:"12× p/been",note:"even vasthouden boven"},{r:"14× p/been",note:"even vasthouden boven"},"15× p/been",{r:"15× p/been",note:"2 tellen vasthouden"}]},
-  clamshell:{cat:"billen",n:"Clamshells",lv:["10× p/kant","12× p/kant","15× p/kant",{r:"15× p/kant",note:"even vasthouden open"},"18× p/kant",{r:"20× p/kant",note:"even vasthouden open"}]},
-  legraise:{cat:"billen",n:"Zijwaarts beenheffen",lv:["10× p/kant","12× p/kant","14× p/kant","15× p/kant",{r:"15× p/kant",note:"traag"},{r:"18× p/kant",note:"traag"}]},
-  /* ---- Core & rug (anti-extensie, anti-rotatie, zijkant, rugstrekkers) ---- */
-  plank:{cat:"core",n:"Plank",lv:[{r:"15 sec",easy:"op je knieën"},{r:"20 sec",easy:"op je knieën"},"30 sec","40 sec","45 sec","50 sec"]},
-  sideplank:{cat:"core",n:"Side plank",lv:[{r:"10 sec p/kant",easy:"op je onderste knie"},{r:"15 sec p/kant",easy:"op je onderste knie"},"20 sec p/kant","25 sec p/kant","30 sec p/kant","35 sec p/kant"]},
-  deadbug:{cat:"core",n:"Dead bug",lv:["6× p/kant","8× p/kant","10× p/kant",{r:"10× p/kant",note:"traag"},{r:"12× p/kant",note:"traag"},{r:"14× p/kant",note:"traag"}]},
-  birddog:{cat:"core",n:"Bird dog",lv:["6× p/kant","8× p/kant","10× p/kant",{r:"10× p/kant",note:"even vasthouden"},{r:"12× p/kant",note:"2 tellen vasthouden"},{r:"14× p/kant",note:"2 tellen vasthouden"}]},
-  superman:{cat:"core",n:"Superman",lv:["8×","10×",{r:"10×",note:"2 tellen vasthouden"},{r:"12×",note:"2 tellen vasthouden"},{r:"12×",note:"3 tellen vasthouden"},{r:"14×",note:"3 tellen vasthouden"}]},
-  revcrunch:{cat:"core",n:"Reverse crunch",lv:[{r:"8×",easy:"voeten op de grond laten tikken"},"10×","12×",{r:"12×",note:"traag zakken"},"15×",{r:"15×",note:"traag zakken"}]},
-  hollow:{cat:"core",n:"Hollow hold",lv:[{r:"15 sec",note:"knieën opgetrokken"},{r:"20 sec",note:"knieën opgetrokken"},{r:"20 sec",note:"benen half gestrekt"},{r:"25 sec",note:"benen half gestrekt"},{r:"25 sec",note:"benen gestrekt"},{r:"30 sec",note:"benen gestrekt"}]},
-  taps:{cat:"core",n:"Shoulder taps",lv:[{r:"10× totaal",easy:"op je knieën"},{r:"12× totaal",easy:"op je knieën"},"12× totaal","16× totaal","20× totaal",{r:"20× totaal",note:"traag, heupen stil"}]},
-  /* ---- Bovenlijf: duwen ---- */
-  push:{cat:"bovenlijf",sub:"push",n:"Push-ups",lv:[{n:"Wall push-ups",r:"8×"},{n:"Incline push-ups",r:"8×",easy:"hogere steun = makkelijker"},{n:"Incline push-ups",r:"10×"},{n:"Knee push-ups",r:"8×"},{n:"Knee push-ups",r:"10×"},{r:"8×",easy:"op je knieën, 12×"}]},
-  closepush:{cat:"bovenlijf",sub:"push",n:"Close-grip push-ups",lv:[{n:"Close-grip wall push-ups",r:"8×"},{n:"Close-grip incline push-ups",r:"8×"},{n:"Close-grip incline push-ups",r:"10×"},{n:"Close-grip knee push-ups",r:"8×"},{n:"Close-grip knee push-ups",r:"10×"},{r:"6×",easy:"op je knieën, 10×"}]},
-  pike:{cat:"bovenlijf",sub:"push",n:"Pike push-ups",lv:[{n:"Incline pike push-ups",r:"5×",easy:"handen op een stevige stoel of trede"},{n:"Incline pike push-ups",r:"6×"},{r:"5×"},"6×",{r:"8×"},{r:"8×",note:"traag: 3 tellen zakken"}]},
-  /* ---- Bovenlijf: trekken (houding, bovenrug, schouderbladen) ---- */
-  doorrow:{cat:"bovenlijf",sub:"pull",n:"Deurpost-roeien",lv:[{r:"8×",easy:"voeten verder van de deur = makkelijker"},"10×","12×",{r:"12×",note:"2 tellen vasthouden, schouderbladen samen"},{r:"10×",note:"voeten dichter bij de drempel"},{n:"Eenarmig deurpost-roeien",r:"8× p/arm"}]},
-  ytw:{cat:"bovenlijf",sub:"pull",n:"Y-T-W-heffen",lv:["4× per letter","5× per letter","6× per letter",{r:"6× per letter",note:"even vasthouden"},"8× per letter",{r:"8× per letter",note:"2 tellen vasthouden"}]},
-  snowangel:{cat:"bovenlijf",sub:"pull",n:"Reverse snow angels",lv:["6×","8×","10×",{r:"10×",note:"traag"},"12×",{r:"12×",note:"traag, armen hoger"}]},
-  /* ---- Mobiliteit: openers ---- */
-  catcow:{cat:"mobi",sub:"open",n:"Cat-cow",lv:["6×","8×","8×","8×","10×","10×"]},
-  wgs:{cat:"mobi",sub:"open",n:"World's greatest stretch",lv:["4× p/kant","4× p/kant","5× p/kant","5× p/kant","6× p/kant","6× p/kant"]},
-  shoulderroll:{cat:"mobi",sub:"open",n:"Arm circles & shoulder rolls",lv:["20 sec","20 sec","30 sec","30 sec","30 sec","30 sec"]},
-  openbook:{cat:"mobi",sub:"open",n:"Open book",lv:["5× p/kant","6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
-  hipopener:{cat:"mobi",sub:"open",n:"Hip openers (knie-cirkels)",lv:["6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
-  ankles:{cat:"mobi",sub:"open",n:"Enkelcirkels",lv:["10× p/kant","10× p/kant","12× p/kant","12× p/kant","15× p/kant","15× p/kant"]},
-  legswings:{cat:"mobi",sub:"open",n:"Beenzwaaien",lv:["10× p/been","10× p/been","12× p/been","12× p/been","12× p/been","12× p/been"]},
-  /* ---- Mobiliteit: afsluiters ---- */
-  hipflexor:{cat:"mobi",sub:"close",n:"Hip flexor stretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  hamstring:{cat:"mobi",sub:"close",n:"Hamstring stretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  quad:{cat:"mobi",sub:"close",n:"Quad stretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  calfstretch:{cat:"mobi",sub:"close",n:"Kuitstretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  figure4:{cat:"mobi",sub:"close",n:"Figure-4 stretch",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  chest:{cat:"mobi",sub:"close",n:"Borststretch",lv:["30 sec","30 sec","30 sec","30 sec","40 sec","40 sec"]},
-  crossbody:{cat:"mobi",sub:"close",n:"Schouderstretch over de borst",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  childs:{cat:"mobi",sub:"close",n:"Child's pose",lv:["30 sec","30 sec","30 sec","30 sec","40 sec","40 sec"]},
-  cobra:{cat:"mobi",sub:"close",n:"Cobra",lv:["20 sec","20 sec","30 sec","30 sec","30 sec","30 sec"]},
-  soleusstretch:{cat:"mobi",sub:"close",n:"Kuitstretch met gebogen knie",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
-  hip9090:{cat:"mobi",sub:"close",n:"90/90-heupwissel",lv:["5× p/kant","6× p/kant","6× p/kant","8× p/kant","8× p/kant","8× p/kant"]},
-  legsup:{cat:"mobi",sub:"close",n:"Benen tegen de muur",lv:["60 sec","60 sec","90 sec","90 sec","120 sec","120 sec"]},
-  spinaltwist:{cat:"mobi",sub:"close",n:"Liggende rugdraai",lv:["30 sec p/kant","30 sec p/kant","30 sec p/kant","30 sec p/kant","40 sec p/kant","40 sec p/kant"]},
+  /* ---- Legs (knie-dominant + onderbeen) ---- */
+  squat:{cat:"benen",n:"Squat",lv:[{r:"8",easy:"sit down onto a chair"},"10",{r:"10",note:"slow: 3 counts down"},{r:"12",note:"slow: 3 counts down"},{n:"Split Squat",r:"8 per leg",easy:"hold on with one hand"},{n:"Split Squat",r:"10 per leg"}]},
+  lunge:{cat:"benen",n:"Reverse Lunge",lv:[{r:"6 per leg",easy:"hold on with one hand"},"8 per leg","10 per leg",{r:"10 per leg",note:"slow"},"12 per leg",{r:"12 per leg",note:"slow"}]},
+  wallsit:{cat:"benen",n:"Wall Sit",lv:[{r:"20 s",easy:"don't go as low"},"25 s","30 s","40 s","45 s","50 s"]},
+  calf:{cat:"benen",n:"Calf Raise",lv:["12","15",{r:"15",note:"slow, 2 counts at the top"},{n:"Single-Leg Calf Raise",r:"12 per leg"},{n:"Single-Leg Calf Raise",r:"14 per leg"},{n:"Single-Leg Calf Raise",r:"16 per leg"}]},
+  stepup:{cat:"benen",n:"Step-Up",lv:[{r:"6 per leg",easy:"low step, hold the rail"},"8 per leg","10 per leg",{r:"10 per leg",note:"slow: 3 counts down"},"12 per leg",{r:"12 per leg",note:"higher step"}]},
+  soleus:{cat:"benen",n:"Bent-Knee Calf Raise",lv:["12","15",{r:"15",note:"slow, 2 counts at the top"},{n:"Single-Leg Bent-Knee Calf Raise",r:"10 per leg"},{n:"Single-Leg Bent-Knee Calf Raise",r:"12 per leg"},{n:"Single-Leg Bent-Knee Calf Raise",r:"15 per leg"}]},
+  tibraise:{cat:"benen",n:"Tibialis Raise",lv:[{r:"10",easy:"feet closer to the wall"},"12","15",{r:"15",note:"hold 2 counts at the top"},{r:"15",note:"feet further from the wall"},{n:"Single-Leg Tibialis Raise",r:"10 per leg"}]},
+  /* ---- Glutes & Hips (heup-dominant + heupstabiliteit) ---- */
+  glute:{cat:"billen",n:"Glute Bridge",lv:["10","12","14",{n:"Single-Leg Glute Bridge",r:"8 per leg"},{n:"Single-Leg Glute Bridge",r:"10 per leg"},{n:"Single-Leg Glute Bridge",r:"12 per leg"}]},
+  sldl:{cat:"billen",n:"Single-Leg Deadlift",lv:[{r:"6 per leg",easy:"tap the floor with your free toes"},"8 per leg","10 per leg",{r:"10 per leg",note:"slow: 3 counts down"},"12 per leg",{r:"12 per leg",note:"slow, 2 counts at the bottom"}]},
+  kickback:{cat:"billen",n:"Glute Kickback",lv:["10 per leg","12 per leg",{r:"12 per leg",note:"short hold at the top"},{r:"14 per leg",note:"short hold at the top"},"15 per leg",{r:"15 per leg",note:"hold 2 counts"}]},
+  clamshell:{cat:"billen",n:"Clamshell",lv:["10 per side","12 per side","15 per side",{r:"15 per side",note:"short hold when open"},"18 per side",{r:"20 per side",note:"short hold when open"}]},
+  legraise:{cat:"billen",n:"Side-Lying Leg Raise",lv:["10 per side","12 per side","14 per side","15 per side",{r:"15 per side",note:"slow"},{r:"18 per side",note:"slow"}]},
+  /* ---- Core & Back (anti-extensie, anti-rotatie, zijkant, rugstrekkers) ---- */
+  plank:{cat:"core",n:"Plank",lv:[{r:"15 s",easy:"on your knees"},{r:"20 s",easy:"on your knees"},"30 s","40 s","45 s","50 s"]},
+  sideplank:{cat:"core",n:"Side Plank",lv:[{r:"10 s per side",easy:"on your bottom knee"},{r:"15 s per side",easy:"on your bottom knee"},"20 s per side","25 s per side","30 s per side","35 s per side"]},
+  deadbug:{cat:"core",n:"Dead Bug",lv:["6 per side","8 per side","10 per side",{r:"10 per side",note:"slow"},{r:"12 per side",note:"slow"},{r:"14 per side",note:"slow"}]},
+  birddog:{cat:"core",n:"Bird Dog",lv:["6 per side","8 per side","10 per side",{r:"10 per side",note:"short hold"},{r:"12 per side",note:"hold 2 counts"},{r:"14 per side",note:"hold 2 counts"}]},
+  superman:{cat:"core",n:"Superman",lv:["8","10",{r:"10",note:"hold 2 counts"},{r:"12",note:"hold 2 counts"},{r:"12",note:"hold 3 counts"},{r:"14",note:"hold 3 counts"}]},
+  revcrunch:{cat:"core",n:"Reverse Crunch",lv:[{r:"8",easy:"let your feet tap the floor"},"10","12",{r:"12",note:"lower slowly"},"15",{r:"15",note:"lower slowly"}]},
+  hollow:{cat:"core",n:"Hollow Hold",lv:[{r:"15 s",note:"knees tucked"},{r:"20 s",note:"knees tucked"},{r:"20 s",note:"legs half extended"},{r:"25 s",note:"legs half extended"},{r:"25 s",note:"legs straight"},{r:"30 s",note:"legs straight"}]},
+  taps:{cat:"core",n:"Shoulder Tap",lv:[{r:"10 total",easy:"on your knees"},{r:"12 total",easy:"on your knees"},"12 total","16 total","20 total",{r:"20 total",note:"slow, hips still"}]},
+  /* ---- Upper Body: duwen ---- */
+  push:{cat:"bovenlijf",sub:"push",n:"Push-Up",lv:[{n:"Wall Push-Up",r:"8"},{n:"Incline Push-Up",r:"8",easy:"higher support = easier"},{n:"Incline Push-Up",r:"10"},{n:"Knee Push-Up",r:"8"},{n:"Knee Push-Up",r:"10"},{r:"8",easy:"on your knees"}]},
+  closepush:{cat:"bovenlijf",sub:"push",n:"Close-Grip Push-Up",lv:[{n:"Close-Grip Wall Push-Up",r:"8"},{n:"Close-Grip Incline Push-Up",r:"8"},{n:"Close-Grip Incline Push-Up",r:"10"},{n:"Close-Grip Knee Push-Up",r:"8"},{n:"Close-Grip Knee Push-Up",r:"10"},{r:"6",easy:"on your knees"}]},
+  pike:{cat:"bovenlijf",sub:"push",n:"Pike Push-Up",lv:[{n:"Incline Pike Push-Up",r:"5",easy:"hands on a sturdy chair or step"},{n:"Incline Pike Push-Up",r:"6"},{r:"5"},"6",{r:"8"},{r:"8",note:"slow: 3 counts down"}]},
+  /* ---- Upper Body: trekken (houding, bovenrug, schouderbladen) ---- */
+  doorrow:{cat:"bovenlijf",sub:"pull",n:"Doorframe Row",lv:[{r:"8",easy:"feet further from the door = easier"},"10","12",{r:"12",note:"hold 2 counts, shoulder blades together"},{r:"10",note:"feet closer to the threshold"},{n:"Single-Arm Doorframe Row",r:"8 per arm"}]},
+  ytw:{cat:"bovenlijf",sub:"pull",n:"Prone Y-T-W Raise",lv:["4 per letter","5 per letter","6 per letter",{r:"6 per letter",note:"short hold"},"8 per letter",{r:"8 per letter",note:"hold 2 counts"}]},
+  snowangel:{cat:"bovenlijf",sub:"pull",n:"Reverse Snow Angel",lv:["6","8","10",{r:"10",note:"slow"},"12",{r:"12",note:"slow, arms higher"}]},
+  /* ---- Warm-up (openers) ---- */
+  catcow:{cat:"mobi",sub:"open",n:"Cat-Cow",lv:["6","8","8","8","10","10"]},
+  wgs:{cat:"mobi",sub:"open",n:"World's Greatest Stretch",lv:["4 per side","4 per side","5 per side","5 per side","6 per side","6 per side"]},
+  shoulderroll:{cat:"mobi",sub:"open",n:"Arm Circles & Shoulder Rolls",lv:["20 s","20 s","30 s","30 s","30 s","30 s"]},
+  openbook:{cat:"mobi",sub:"open",n:"Open Book",lv:["5 per side","6 per side","6 per side","8 per side","8 per side","8 per side"]},
+  hipopener:{cat:"mobi",sub:"open",n:"Quadruped Hip Circle",lv:["6 per side","6 per side","8 per side","8 per side","8 per side","8 per side"]},
+  ankles:{cat:"mobi",sub:"open",n:"Ankle Circle",lv:["10 per side","10 per side","12 per side","12 per side","15 per side","15 per side"]},
+  legswings:{cat:"mobi",sub:"open",n:"Leg Swing",lv:["10 per leg","10 per leg","12 per leg","12 per leg","12 per leg","12 per leg"]},
+  /* ---- Cool-down (afsluiters) ---- */
+  hipflexor:{cat:"mobi",sub:"close",n:"Hip Flexor Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  hamstring:{cat:"mobi",sub:"close",n:"Hamstring Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  quad:{cat:"mobi",sub:"close",n:"Quad Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  calfstretch:{cat:"mobi",sub:"close",n:"Standing Calf Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  figure4:{cat:"mobi",sub:"close",n:"Figure-4 Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  chest:{cat:"mobi",sub:"close",n:"Chest Stretch",lv:["30 s","30 s","30 s","30 s","40 s","40 s"]},
+  crossbody:{cat:"mobi",sub:"close",n:"Cross-Body Shoulder Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  childs:{cat:"mobi",sub:"close",n:"Child's Pose",lv:["30 s","30 s","30 s","30 s","40 s","40 s"]},
+  cobra:{cat:"mobi",sub:"close",n:"Cobra Stretch",lv:["20 s","20 s","30 s","30 s","30 s","30 s"]},
+  soleusstretch:{cat:"mobi",sub:"close",n:"Bent-Knee Calf Stretch",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
+  hip9090:{cat:"mobi",sub:"close",n:"90/90 Hip Switch",lv:["5 per side","6 per side","6 per side","8 per side","8 per side","8 per side"]},
+  legsup:{cat:"mobi",sub:"close",n:"Legs Up the Wall",lv:["60 s","60 s","90 s","90 s","120 s","120 s"]},
+  spinaltwist:{cat:"mobi",sub:"close",n:"Supine Spinal Twist",lv:["30 s per side","30 s per side","30 s per side","30 s per side","40 s per side","40 s per side"]},
 };
 
 const INFO={
-  "Billen aanspannen":"Op je rug, knieën gebogen, voeten plat. Knijp je billen samen zonder je heupen op te tillen, hou vast en laat los. Blijf rustig doorademen.",
-  "Bruggetje":"Op je rug, knieën gebogen, voeten op heupbreedte. Span je billen aan en til je heupen tot schouder, heup en knie op één lijn liggen. Kort vasthouden, traag zakken. Niet te hoog als dat pijn doet.",
-  "Knieën naar buiten duwen":"Op je rug of zittend, knieën gebogen. Duw je knieën naar buiten tegen een elastiek of tegen je handen, zonder dat ze echt bewegen. Rustig opbouwen en weer lossen.",
-  "Knie naar borst":"Op je rug. Trek één knie zacht richting je borst tot je een lichte rek voelt, niet verder. Laat rustig zakken. Dan het andere been.",
-  "Bruggetje hoger of op één been":"Een bruggetje met de heupen wat hoger, of op één been met het andere been gestrekt. Bekken recht houden. Ga terug naar het gewone bruggetje als de heup protesteert.",
-  "Zijplank op knieën":"Lig op je zij, steun op je onderarm en je onderste knie. Til je heup tot je romp recht is en hou vast.",
-  "Op één been staan":"Sta op één been, knie een heel klein beetje gebogen, bekken recht. Hou een muur of stoel binnen bereik.",
-  "Cat-cow":"Op handen en knieën. Wissel traag tussen holle rug (kijk omhoog) en bolle rug (kin naar de borst), mee op je adem. Losmaker voor de rug.",
-  "Squats":"Voeten op heupbreedte. Zak alsof je op een stoel gaat zitten: heupen naar achter, knieën volgen de tenen, rug recht. Duw via je hielen weer omhoog.",
-  "Split squats":"Sta in een schrede: één voet voor, één achter. Zak recht naar beneden tot de achterste knie bijna de grond raakt, duw via de voorste hiel omhoog. Reps per been. Steun eventueel met een hand.",
-  "Reverse lunges":"Stap met één been naar achter en zak tot de achterste knie bijna de grond raakt. Duw via het voorste been terug naar stand. Reps per been. Steun eventueel met een hand.",
-  "Tib raises":"Leun met je rug en billen tegen een muur, voeten op heupbreedte zo'n 30 cm ervoor, benen gestrekt. Trek je tenen zo hoog mogelijk op richting je scheenbenen (hielen blijven op de grond), even vasthouden, traag zakken. Traint de spieren vooraan je scheen. Voeten dichter bij de muur = makkelijker, verder weg = zwaarder.",
-  "Single-leg tib raises":"Tib raise op één been: rug tegen de muur, één voet voor je, het andere been licht opgetild. Trek de tenen van het steunbeen hoog op, traag zakken. Reps per been.",
-  "Step-ups":"Zet één voet volledig op een stevige trede of een laag bankje. Duw via die hiel omhoog tot je rechtop staat, breng het andere been bij en stap gecontroleerd terug. Reps per been. Steun eventueel aan de leuning.",
-  "Wall push-ups":"Sta op armlengte van een muur, handen op schouderhoogte. Buig je armen om je borst naar de muur te laten zakken, duw terug. De makkelijkste push-up.",
-  "Incline push-ups":"Handen op een verhoging (aanrecht, tafel, trap). Hoe hoger de steun, hoe makkelijker. Zak met je borst naar de rand, duw terug, lichaam recht.",
-  "Knee push-ups":"Push-up steunend op je knieën i.p.v. je tenen. Handen iets breder dan schouders, lichaam recht van knie tot hoofd, zak en duw.",
-  "Push-ups":"Volledige push-up op handen en tenen. Lichaam één rechte lijn, zak tot je borst bijna de grond raakt, duw terug. Span je buik aan.",
-  "Close-grip push-ups":"Push-up met je handen smal, onder je borst, ellebogen langs je lichaam naar achter (niet naar buiten). Legt de nadruk op je triceps. Lichaam recht, zak en duw.",
-  "Close-grip wall push-ups":"Smalle push-up tegen de muur: handen dicht bij elkaar op schouderhoogte, ellebogen langs je zij. Zak naar de muur en duw terug. Traint je triceps.",
-  "Close-grip incline push-ups":"Smalle push-up met je handen op een verhoging (aanrecht, tafel), dicht bij elkaar, ellebogen langs je zij naar achter. Hogere steun = makkelijker.",
-  "Close-grip knee push-ups":"Smalle push-up op je knieën: handen dicht bij elkaar onder je borst, ellebogen langs je lichaam. Lichaam recht van knie tot hoofd.",
-  "Pike push-ups":"Begin in een omgekeerde V: handen en voeten op de grond, heupen hoog. Buig je armen en breng je hoofd naar de grond tussen je handen, duw terug. Traint je schouders.",
-  "Incline pike push-ups":"Pike push-up met je handen op een stevige stoel of trede, heupen hoog, benen zo gestrekt als het gaat. Laat je hoofd naar de rand zakken en duw terug. Makkelijkere schouder-push.",
-  "Deurpost-roeien":"Sta in een deuropening en pak met beide handen de deurposten vast op borsthoogte. Zet je voeten dicht bij de drempel en leun achterover met gestrekte armen, lichaam recht. Trek je borst naar de deuropening door je schouderbladen samen te knijpen, traag terug. Hoe verder je achterover leunt, hoe zwaarder. Enkel in een stevig kozijn.",
-  "Eenarmig deurpost-roeien":"Zoals deurpost-roeien, maar met één hand aan de deurpost en je lichaam licht gedraaid. Trek jezelf naar de post zonder je romp te laten draaien. Reps per arm.",
-  "Y-T-W-heffen":"Op je buik, voorhoofd op een handdoek. Til je armen een paar cm op en maak na elkaar een Y (schuin boven je hoofd), een T (zijwaarts) en een W (ellebogen bij je zij), schouderbladen samen. Traint bovenrug en schouders.",
-  "Reverse snow angels":"Op je buik, voorhoofd op een handdoek, armen langs je lichaam, handpalmen naar beneden. Til armen en borst een paar cm op en maak een grote boog met je armen tot boven je hoofd, alsof je een sneeuwengel maakt, en terug. Traint je bovenrug en houding.",
-  "Shoulder taps":"In hoge plank, handen onder je schouders. Tik met één hand je andere schouder aan zonder met je heupen te wiebelen, dan de andere hand. Voeten breder = stabieler, op je knieën = makkelijker.",
-  "Glute bridge":"Op je rug, knieën gebogen, voeten plat. Duw je heupen omhoog tot schouder–heup–knie één lijn vormen door je billen aan te spannen. Gecontroleerd zakken.",
-  "Single-leg glute bridge":"Glute bridge met één been gestrekt omhoog. Duw via de hiel van het steunende been je heup omhoog, bekken recht houden. Reps per been.",
-  "Single-leg deadlift":"Sta op één been, knie licht gebogen. Kantel vanuit je heup naar voor terwijl je vrije been gestrekt naar achter gaat, rug recht, tot je romp bijna horizontaal is. Kom terug omhoog door je bil aan te spannen. Reps per been. Steun met een vinger aan de muur voor je evenwicht.",
-  "Glute kickbacks":"Op handen en knieën. Duw één been naar achter-omhoog (voet naar het plafond), knie ~90°, tot je bil aanspant. Rustig terug. Reps per been.",
-  "Clamshells":"Lig op je zij, knieën gebogen, hielen tegen elkaar. Open je bovenste knie als een schelp zonder je bekken naar achter te laten kantelen, traag terug. Reps per kant.",
-  "Zijwaarts beenheffen":"Lig op je zij, onderste been licht gebogen, bovenste gestrekt. Til het bovenste been schuin omhoog met de tenen naar voor (niet naar boven), traag zakken. Reps per kant.",
-  "Calf raises":"Duw je hielen zo hoog mogelijk omhoog tot je op je tenen staat, even vasthouden, traag zakken. Steun licht met een hand voor je evenwicht.",
-  "Single-leg calf raises":"Calf raise op één been, het andere licht van de grond. Duw je hiel hoog op, traag zakken. Steun met een hand aan de muur. Reps per been.",
-  "Wall sit":"Rug plat tegen de muur, zak tot je knieën ongeveer 90° zijn (alsof je op een onzichtbare stoel zit). Hou de tijd vast. Minder diep zakken = makkelijker.",
-  "Bird dog":"Op handen en knieën. Strek tegelijk je ene arm naar voor en het tegenovergestelde been naar achter, in lijn met je rug. Even vasthouden, dan de andere kant.",
-  "Dead bug":"Op je rug, armen recht omhoog, knieën in 90°. Laat traag je ene arm én het tegenovergestelde been zakken tot net boven de grond, terug, dan de andere kant. Onderrug tegen de vloer.",
-  "Reverse crunch":"Op je rug, armen naast je, knieën in 90° boven je heupen. Rol je bekken op en breng je knieën richting je borst door je onderbuik aan te spannen (niet zwaaien), traag terug. Rugvriendelijker dan sit-ups.",
-  "Hollow hold":"Op je rug, onderrug stevig tegen de grond gedrukt. Til schouders en benen een paar cm op, armen naar voor of boven je hoofd, en hou vast. Komt je onderrug los van de grond, buig dan je knieën meer.",
-  "Plank":"Steun op onderarmen en tenen, lichaam één rechte lijn van hoofd tot hielen. Span buik en billen aan, hol niet door. Op je knieën = makkelijker.",
-  "Side plank":"Lig op je zij, steun op één onderarm, lichaam recht, heup omhoog. Hou de tijd vast, dan de andere kant. Op je onderste knie steunen = makkelijker.",
-  "Superman":"Op je buik, armen naar voor gestrekt. Til tegelijk je armen, borst en benen een stukje van de grond, alsof je vliegt. Even vasthouden, rustig zakken. Traint de rugspieren.",
-  "Hip flexor stretch":"Kniel op één knie, andere voet plat voor je. Knijp de bil van het achterste been aan en duw je heup zacht naar voor, romp rechtop. Rek vooraan de heup. Dan wisselen.",
-  "Hamstring stretch":"Eén been gestrekt voor je, buig vanuit de heup naar voor met rechte rug tot je rek voelt achteraan het bovenbeen. Dan wisselen. Niet doorveren.",
-  "Kuitstretch":"Sta voor een muur, handen ertegen. Zet één been ver naar achter met de hiel plat op de grond en het been gestrekt, buig het voorste been tot je rek voelt in je kuit. Dan wisselen.",
-  "Figure-4 stretch":"Op je rug, knieën gebogen. Leg je rechterenkel op je linkerknie en trek je linkerdij rustig naar je toe tot je rek voelt in je rechterbil. Dan wisselen.",
-  "Child's pose":"Kniel, zak met je zit naar je hielen en strek je armen naar voor op de grond. Laat rug en schouders ontspannen. Rustig ademen.",
-  "Cobra":"Op je buik, handen onder je schouders. Duw je borst rustig omhoog met gestrekte of licht gebogen armen, heupen blijven op de grond, schouders laag. Rekt buik en voorkant van de romp.",
-  "World's greatest stretch":"Grote uitvalspas naar voor. Zet de hand aan de binnenkant van de voorste voet op de grond, draai dan de andere arm open naar het plafond. Terug, dan de andere kant. Volledige-lichaam-losmaker.",
-  "Arm circles & shoulder rolls":"Sta rechtop. Maak rustige grote cirkels met je armen (voor- en achterwaarts) en rol je schouders los. Warmt schouders en bovenrug op.",
-  "Open book":"Lig op je zij, knieën gebogen voor je, armen gestrekt op elkaar. Draai je bovenste arm in een grote boog open naar de andere kant, kijk je hand na, en terug. Maakt je bovenrug los. Dan de andere kant.",
-  "Hip openers (knie-cirkels)":"Op handen en knieën. Beweeg één knie in trage cirkels (open naar buiten, terug), dan de andere kant. Maakt de heupen los voor been-oefeningen.",
-  "Beenzwaaien":"Steun met een hand aan de muur en zwaai één been rustig voor- en achterwaarts, dan zijwaarts. Dynamische opwarming voor heupen en benen. Dan het andere been.",
-  "Quad stretch":"Sta rechtop, pak je enkel en trek je hiel naar je bil, knieën naast elkaar. Rek vooraan het dijbeen. Steun met een hand voor je evenwicht. Dan wisselen.",
-  "Borststretch":"Vouw je handen achter je rug samen en til ze licht op terwijl je je borst opent en schouders naar achter brengt. Rekt borst en voorkant schouders.",
-  "Schouderstretch over de borst":"Breng één gestrekte arm voor je borst naar de andere kant en trek hem met je andere hand zacht dichter tegen je aan, schouder laag. Rekt achterkant schouder. Dan wisselen.",
-  "Kuitheffen met gebogen knie":"Sta met je voorvoeten op een trede, knieën licht gebogen (en zo houden). Duw je hielen omhoog en zak traag. De gebogen knie traint je diepe kuitspier (soleus), die bij het lopen veel opvangt. Steun met een hand.",
-  "Eenbenig kuitheffen met gebogen knie":"Zoals kuitheffen met gebogen knie, maar op één been. Knie licht gebogen houden, traag omhoog en omlaag. Reps per been. Steun met een hand aan de muur.",
-  "Enkelcirkels":"Sta op één been (hand aan de muur) of zit, en draai je voet in trage, grote cirkels: eerst de ene richting, dan de andere. Maakt je enkels los. Reps per kant.",
-  "Kuitstretch met gebogen knie":"Zoals de gewone kuitstretch tegen de muur, maar buig nu de knie van je achterste been terwijl de hiel op de grond blijft. Je voelt de rek lager in je kuit, bij de achillespees. Dan wisselen.",
-  "90/90-heupwissel":"Zit op de grond, knieën gebogen, voeten iets breder dan je heupen. Laat beide knieën traag naar één kant zakken tot ze allebei ongeveer 90° vormen, dan naar de andere kant. Romp rechtop, eventueel met je handen achter je. Maakt je heupen los.",
-  "Benen tegen de muur":"Lig op je rug met je billen dicht tegen een muur en leg je benen gestrekt tegen de muur omhoog. Armen ontspannen naast je, rustig ademen. Laat je benen herstellen na een dag lopen.",
-  "Liggende rugdraai":"Lig op je rug, armen gespreid. Laat je gebogen knieën traag naar één kant zakken terwijl je schouders op de grond blijven. Rek in onderrug en romp. Dan de andere kant."
+  "Cat-Cow":"On hands and knees. Slowly alternate between a hollow back (look up) and a rounded back (chin to chest), following your breath. Loosens the back.",
+  "Squat":"Feet hip-width apart. Lower as if sitting on a chair: hips back, knees follow your toes, back straight. Push through your heels to stand up.",
+  "Split Squat":"Stand in a split stance, one foot forward, one back. Lower straight down until the back knee almost touches the floor, push through the front heel. Hold on with one hand if needed.",
+  "Reverse Lunge":"Step one leg back and lower until the back knee almost touches the floor. Push through the front leg to return. Hold on with one hand if needed.",
+  "Wall Sit":"Back flat against a wall, slide down until your knees are about 90° (like sitting on an invisible chair). Hold. Not as low = easier.",
+  "Calf Raise":"Push your heels up as high as possible until you are on your toes, short hold, lower slowly. Hold on lightly for balance.",
+  "Single-Leg Calf Raise":"Calf raise on one leg, the other lifted. Push the heel up high, lower slowly. Hand on the wall.",
+  "Step-Up":"Place your whole foot on a sturdy step or low bench. Push through that heel until you stand tall, bring the other leg up and step down under control. Hold the rail if needed.",
+  "Bent-Knee Calf Raise":"Stand on the edge of a step, knees slightly bent (and keep them bent). Lift your heels and lower slowly. Trains the deep calf muscle (soleus) that absorbs a lot during running. Hold on with one hand.",
+  "Single-Leg Bent-Knee Calf Raise":"Same as the bent-knee calf raise, on one leg. Keep the knee slightly bent, slow up and down. Hand on the wall.",
+  "Tibialis Raise":"Lean your back and hips against a wall, feet hip-width about 30 cm in front, legs straight. Pull your toes up towards your shins as high as possible (heels stay down), short hold, lower slowly. Trains the muscles at the front of the shin.",
+  "Single-Leg Tibialis Raise":"Tibialis raise on one leg: back against the wall, one foot in front, the other slightly lifted. Pull the toes up high, lower slowly.",
+  "Glute Bridge":"On your back, knees bent, feet flat. Squeeze your glutes and lift your hips until shoulders, hips and knees form one line. Lower under control. Don't go higher than is comfortable.",
+  "Single-Leg Glute Bridge":"Glute bridge with one leg extended. Push through the heel of the supporting leg, keep your pelvis level. Go back to two legs if the hip complains.",
+  "Single-Leg Deadlift":"Stand on one leg, knee slightly bent. Hinge forward from the hip while the free leg goes back, back straight, until your torso is almost horizontal. Come up by squeezing your glute. Hold on if needed.",
+  "Glute Kickback":"On hands and knees. Push one leg back and up (foot towards the ceiling), knee at about 90°, until the glute squeezes. Return slowly.",
+  "Clamshell":"Lie on your side, knees bent, heels together. Open the top knee like a shell without rolling your pelvis back, close slowly.",
+  "Side-Lying Leg Raise":"Lie on your side, bottom leg slightly bent, top leg straight. Lift the top leg diagonally with toes pointing forward (not up), lower slowly.",
+  "Plank":"On forearms and toes, body in one straight line. Brace your abs and glutes, don't let your lower back sag. On your knees = easier.",
+  "Forearm Plank":"On forearms and toes, body in one straight line, elbows under your shoulders. Brace abs and glutes, keep breathing. Drop to your knees if your hip or back complains.",
+  "Side Plank":"Lie on your side, on one forearm, hips lifted, body straight. Hold, then switch. On the bottom knee = easier.",
+  "Side Plank (from Knees)":"Lie on your side, on your forearm and bottom knee. Lift your hips until your torso is straight and hold, then switch sides.",
+  "Dead Bug":"On your back, arms straight up, knees at 90°. Slowly lower one arm and the opposite leg to just above the floor, return, switch. Lower back stays on the floor.",
+  "Bird Dog":"On hands and knees. Reach one arm forward and the opposite leg back, in line with your back. Short hold, then the other side.",
+  "Superman":"On your front, arms stretched forward. Lift arms, chest and legs a little off the floor, short hold, lower gently. Trains the back muscles.",
+  "Reverse Crunch":"On your back, arms by your sides, knees at 90° above your hips. Curl your pelvis up to bring the knees towards your chest using your lower abs (no swinging), return slowly. Easier on the back than sit-ups.",
+  "Hollow Hold":"On your back, lower back pressed into the floor. Lift shoulders and legs a few cm, arms forward or overhead, and hold. If your back lifts off, bend your knees more.",
+  "Shoulder Tap":"High plank, hands under shoulders. Tap the opposite shoulder with one hand without rocking your hips, then the other. Wider feet = more stable, knees = easier.",
+  "Wall Push-Up":"Arm's length from a wall, hands at shoulder height. Bend your arms to bring your chest to the wall, push back. The easiest push-up.",
+  "Incline Push-Up":"Hands on a raised surface (counter, table, stairs). Higher support = easier. Lower your chest to the edge, push back, body straight.",
+  "Knee Push-Up":"Push-up on your knees. Hands slightly wider than shoulders, body straight from knees to head, lower and push.",
+  "Push-Up":"Full push-up on hands and toes. Body in one straight line, lower until your chest almost touches the floor, push back. Brace your abs.",
+  "Close-Grip Wall Push-Up":"Narrow push-up against the wall: hands close together at shoulder height, elbows by your sides. Works the triceps.",
+  "Close-Grip Incline Push-Up":"Narrow push-up with hands on a raised surface, close together, elbows going back along your sides. Higher support = easier.",
+  "Close-Grip Knee Push-Up":"Narrow push-up on your knees: hands close together under your chest, elbows along your body. Body straight from knees to head.",
+  "Close-Grip Push-Up":"Push-up with hands narrow under your chest, elbows along your body and back (not out). Emphasises the triceps. Lower and push with a straight body.",
+  "Pike Push-Up":"Start in an upside-down V: hands and feet on the floor, hips high. Bend your arms to bring your head towards the floor between your hands, push back. Trains the shoulders.",
+  "Incline Pike Push-Up":"Pike push-up with hands on a sturdy chair or step, hips high, legs as straight as possible. Lower your head towards the edge and push back.",
+  "Doorframe Row":"Stand in a doorway and hold both sides of the frame at chest height. Feet close to the threshold, lean back with straight arms, body straight. Pull your chest into the doorway by squeezing your shoulder blades.",
+  "Single-Arm Doorframe Row":"Like the doorframe row, with one hand on the frame and your body slightly turned. Pull to the frame without rotating your torso.",
+  "Prone Y-T-W Raise":"On your front, forehead on a towel. Lift your arms a few cm and make a Y (overhead, angled), a T (out to the sides) and a W (elbows by your sides), shoulder blades together.",
+  "Reverse Snow Angel":"On your front, forehead on a towel, arms by your sides, palms down. Lift arms and chest a few cm and sweep your arms overhead like a snow angel, and back.",
+  "World's Greatest Stretch":"Big lunge forward. Hand on the floor inside the front foot, rotate the other arm open towards the ceiling. Return and switch sides.",
+  "Arm Circles & Shoulder Rolls":"Stand tall. Make easy big circles with your arms (forwards and backwards) and roll your shoulders.",
+  "Open Book":"Lie on your side, knees bent in front, arms stretched together. Sweep the top arm open to the other side, follow your hand with your eyes, return. Then switch.",
+  "Quadruped Hip Circle":"On hands and knees. Move one knee in slow circles (out and back), then the other. Loosens the hips before leg work.",
+  "Leg Swing":"Hand on the wall, swing one leg gently forwards and back, then side to side. Dynamic warm-up for hips and legs. Then the other leg.",
+  "Ankle Circle":"Stand on one leg (hand on the wall) or sit and draw slow, big circles with your foot, both directions.",
+  "Hip Flexor Stretch":"Kneel on one knee, other foot flat in front. Squeeze the back glute and gently push your hips forward, torso upright. Then switch.",
+  "Hamstring Stretch":"One leg straight in front, hinge from the hip with a straight back until you feel the back of the thigh. No bouncing. Then switch.",
+  "Quad Stretch":"Stand tall, hold your ankle and pull your heel to your glute, knees together. Hold on for balance. Then switch.",
+  "Standing Calf Stretch":"Hands on a wall. One leg far back, heel flat and leg straight, bend the front leg until you feel the calf. Then switch.",
+  "Bent-Knee Calf Stretch":"Like the standing calf stretch, but bend the back knee while the heel stays down. You feel it lower, near the Achilles. Then switch.",
+  "Figure-4 Stretch":"On your back, knees bent. Put your right ankle on your left knee and pull the left thigh towards you until you feel the right glute. Then switch.",
+  "Chest Stretch":"Clasp your hands behind your back and lift them slightly while opening your chest and drawing your shoulders back.",
+  "Cross-Body Shoulder Stretch":"Bring one straight arm across your chest and gently pull it closer with the other hand, shoulder down. Then switch.",
+  "Child's Pose":"Kneel, sit back onto your heels and stretch your arms forward on the floor. Relax and breathe.",
+  "Cobra Stretch":"On your front, hands under shoulders. Gently push your chest up, hips stay on the floor, shoulders low.",
+  "90/90 Hip Switch":"Sit on the floor, knees bent, feet a bit wider than your hips. Slowly drop both knees to one side until both are about 90°, then the other side. Torso upright.",
+  "Legs Up the Wall":"Lie on your back, hips close to a wall, legs straight up against it. Arms relaxed, breathe. Lets your legs recover after running.",
+  "Supine Spinal Twist":"On your back, arms out. Let your bent knees drop slowly to one side while your shoulders stay down. Then the other side.",
+  "Glute Squeeze":"On your back, knees bent, feet flat. Squeeze your glutes without lifting your hips, hold, release. Keep breathing.",
+  "Isometric Hip Abduction":"On your back or sitting, knees bent. Press your knees outwards against a band or your hands without letting them move. Build up gently and release.",
+  "Single Knee-to-Chest":"On your back. Gently draw one knee towards your chest until you feel a light stretch, no further. Lower slowly, then the other leg.",
+  "Single-Leg Balance":"Stand on one leg, knee very slightly bent, pelvis level. Keep a wall or chair within reach.",
+  "Box Squat":"Stand in front of a chair or box, feet hip-width. Sit back until you lightly touch it, then stand up through your heels, knees tracking over your toes. A lower box makes it harder.",
+  "Lateral Band Walk":"Band around your knees or ankles, knees slightly bent. Take small steps sideways while keeping tension on the band, hips level. Without a band: the same steps, slowly."
 };
 
 /* =====================================================================
-   DAGEN = CATEGORIE-SLOTS (herwerkt 8 nov 2026)
-   Principes: elke dag traint álle grote groepen minstens één keer (benen, heupen, duwen/trekken, core),
-   met nadruk op het thema van de dag. Over de 4 dagen: ongeveer een derde onderlichaam, een derde
-   bovenlijf, een derde core & rug. Duwen en trekken in evenwicht (goed voor je houding).
-   Opener en afsluitstretch horen bij het thema (open/close: lijst waaruit geroteerd wordt).
-   Slots: "benen", "billen", "core", "bovenlijf", "push", "pull", "mobi".
+   SESSIES = CATEGORIE-SLOTS
+   Elke sessie traint álle grote groepen minstens één keer (benen, heupen, duwen/trekken, core),
+   met nadruk op het thema. Warm-up en cool-down horen bij het thema (open/close: lijst waaruit geroteerd wordt).
+   Slots: "benen", "billen", "core", "bovenlijf", "push", "pull", "mobi". Op het scherm worden ze per block gegroepeerd.
    Aantal oefeningen (instelling, 7–12): opener + afsluiter + (aantal − 2) slots; daarboven
    worden de "extra" slots in volgorde bijgenomen.
    ===================================================================== */
 /* =====================================================================
-   LOPER-MODUS (instelling "Ik loop veel")
-   In plaats van de 4 thema-dagen kiest de app elke avond één van deze drie,
+   LOPER-MODUS (instelling "I run a lot")
+   In plaats van de 4 thema-sessies kiest de app elke avond één van deze drie,
    op basis van 3 vragen (zie runnerAdvice in logic.js).
    Een slot is hier een lijst oefeningen waaruit geroteerd wordt, of een categorie zoals "push".
    ===================================================================== */
 const RUN_DAYS={
-  H:{tag:"H",name:"Herstel",why:"Rustig losmaken: heupen, kuiten, enkels en rug. Niets zwaars.",
+  H:{tag:"H",name:"Recovery",why:"Gently loosen up hips, calves, ankles and back. Nothing heavy.",
      open:["catcow","ankles","hipopener"],
      slots:[["hip9090","openbook"],["calfstretch","soleusstretch"],["figure4","hipflexor"],["quad","hamstring"],["spinaltwist","childs"]],
      extra:[["cobra","crossbody"],["hamstring","quad"],["hipflexor","figure4"],["childs","spinaltwist"],["openbook","hip9090"]],
      opt:["chest","crossbody"], close:["legsup"]},
-  L:{tag:"L",name:"Lopers-kracht",why:"Kuiten, scheen, heupen en core: maakt je benen sterker tegen de belasting van het lopen. Traag en gecontroleerd.",
+  L:{tag:"L",name:"Runner Strength",why:"Calves, shins, hips and core: makes your legs stronger for the load of running. Slow and controlled.",
      open:["legswings","ankles","hipopener"],
      slots:[["soleus","calf"],["tibraise"],["glute","sldl"],["clamshell","legraise"],["sideplank","deadbug"]],
      extra:[["stepup","lunge"],["birddog","plank"],["calf","soleus"],["sldl","glute"],["hollow","deadbug"]],
      opt:["plank","birddog"], close:["calfstretch","soleusstretch","hipflexor","figure4"]},
-  U:{tag:"U",name:"Bovenlijf & core",why:"Sterk blijven zonder je benen te belasten.",
+  U:{tag:"U",name:"Upper Body & Core",why:"Stay strong without loading your legs.",
      open:["shoulderroll","openbook","catcow"],
      slots:["push","pull","core","pull","core"], extra:["push","core","pull","core","push"],
      opt:"core", close:["chest","crossbody","childs","cobra"]},
 };
 
 const DAYS=[
-  {tag:"A",name:"Benen & billen", slots:["benen","billen","benen","core","pull"], extra:["billen","push","core","benen","core"], opt:"core",
+  {tag:"A",name:"Legs & Glutes", slots:["benen","billen","benen","core","pull"], extra:["billen","push","core","benen","core"], opt:"core",
    open:["legswings","hipopener","wgs"], close:["hamstring","quad","calfstretch","figure4","hipflexor"]},
-  {tag:"B",name:"Bovenlijf", slots:["push","pull","push","core","billen"], extra:["pull","benen","core","push","core"], opt:"benen",
+  {tag:"B",name:"Upper Body", slots:["push","pull","push","core","billen"], extra:["pull","benen","core","push","core"], opt:"benen",
    open:["shoulderroll","openbook","catcow"], close:["chest","crossbody","childs"]},
-  {tag:"C",name:"Core & rug", slots:["core","pull","core","billen","benen"], extra:["core","push","benen","pull","billen"], opt:"push",
+  {tag:"C",name:"Core & Back", slots:["core","pull","core","billen","benen"], extra:["core","push","benen","pull","billen"], opt:"push",
    open:["catcow","openbook","hipopener"], close:["childs","cobra","spinaltwist"]},
-  {tag:"D",name:"Full body", slots:["benen","push","billen","pull","core"], extra:["core","benen","pull","push","billen"], opt:"core",
+  {tag:"D",name:"Full Body", slots:["benen","push","billen","pull","core"], extra:["core","benen","pull","push","billen"], opt:"core",
    open:["wgs","catcow","legswings","shoulderroll"], close:["hipflexor","chest","hamstring","childs","figure4"]},
 ];
 
 /* =====================================================================
-   HEUP-HERSTEL — losse sessie van ±15 min, buiten de dagrotatie en los van je niveau.
-   Alles pijnvrij (max 2–3 op 10). De "opt"-oefeningen zijn fase 2: overslaan mag.
+   LOSSE SESSIES (buiten de rotatie, met een eigen niveau)
+   stages = [niveau 1–2, niveau 3–4, niveau 5–6]; één stage = hetzelfde op elk niveau.
+   store = waar de app bijhoudt op welke dagen je ze deed. opt = fase 2 / overslaan mag.
    ===================================================================== */
-const HIP={tag:"R",name:"Heup-herstel",min:15,
-  rule:"Alles pijnvrij: maximaal 2 à 3 op 10. Doet het meer pijn, stop dan met die oefening.",
-  items:[
-    {key:"hip_squeeze",cat:"billen",n:"Billen aanspannen",r:"10×",note:"in ruglig · 5 tellen vasthouden"},
-    {key:"hip_bridge",cat:"billen",n:"Bruggetje",r:"10×",note:"2 reeksen · 2 tellen boven"},
-    {key:"hip_abduct",cat:"billen",n:"Knieën naar buiten duwen",r:"5×",note:"telkens 10 tellen duwen, tegen een elastiek of je handen"},
-    {key:"hip_clam",cat:"billen",n:"Clamshells",r:"10× p/kant",note:"2 reeksen"},
-    {key:"hip_knee",cat:"mobi",n:"Knie naar borst",r:"10× p/been",note:"rustig, niet forceren"},
-    {key:"hip_bridge2",cat:"billen",n:"Bruggetje hoger of op één been",r:"8×",note:"fase 2: enkel als alles pijnvrij gaat",opt:true},
-    {key:"hip_plank",cat:"core",n:"Zijplank op knieën",r:"20 sec p/kant",note:"fase 2 · 3 reeksen van 15–20 sec",opt:true},
-    {key:"hip_balance",cat:"benen",n:"Op één been staan",r:"30 sec p/been",note:"fase 2 · 3 reeksen",opt:true},
-  ]};
+const same=(n,sets,r,extra)=>[Object.assign({n,sets,r},extra)];
+const SPECIAL={
+  R:{tag:"R",name:"Hip Rehab",min:15,store:"hip",tile:"t-peach",
+    rule:"Keep it pain-free: at most 2–3 out of 10. If it hurts more, stop that exercise.",
+    items:[
+      {key:"hip_squeeze",block:"Warm-up",cat:"billen",rest:10,stages:same("Glute Squeeze",1,"10",{note:"on your back · 5 s hold"})},
+      {key:"hip_bridge",block:"Strength",cat:"billen",rest:30,stages:[{n:"Glute Bridge",sets:2,r:"10",note:"2 s hold at the top"},{n:"Glute Bridge",sets:2,r:"12",note:"2 s hold at the top"},{n:"Glute Bridge",sets:3,r:"12",note:"2 s hold at the top"}]},
+      {key:"hip_abduct",block:"Strength",cat:"billen",rest:20,stages:[{n:"Isometric Hip Abduction",sets:1,r:"5",note:"10 s hold each · band or hands"},{n:"Isometric Hip Abduction",sets:2,r:"5",note:"10 s hold each · band or hands"},{n:"Isometric Hip Abduction",sets:2,r:"5",note:"10 s hold each · band or hands"}]},
+      {key:"hip_clam",block:"Strength",cat:"billen",rest:30,stages:[{n:"Clamshell",sets:2,r:"10 per side"},{n:"Clamshell",sets:2,r:"12 per side"},{n:"Clamshell",sets:3,r:"10 per side"}]},
+      {key:"hip_bridge2",block:"Strength",cat:"billen",rest:30,opt:true,stages:same("Single-Leg Glute Bridge",2,"8 per side",{note:"phase 2: only if everything is pain-free"})},
+      {key:"hip_balance",block:"Strength",cat:"benen",rest:15,opt:true,stages:same("Single-Leg Balance",3,"30 s per side",{note:"phase 2"})},
+      {key:"hip_plank",block:"Core",cat:"core",rest:20,opt:true,stages:same("Side Plank (from Knees)",3,"15–20 s per side",{note:"phase 2"})},
+      {key:"hip_knee",block:"Cool-down",cat:"mobi",rest:0,stages:same("Single Knee-to-Chest",1,"10 per side",{note:"gentle, don't force it"})},
+    ]},
+  G:{tag:"G",name:"Glutes & Core",min:25,store:"gc",tile:"t-forest",
+    rule:"Hip- and knee-friendly. Keep pain at 2–3 out of 10 at most.",
+    items:[
+      {key:"gc_squeeze",block:"Warm-up",cat:"billen",rest:15,stages:same("Glute Squeeze",1,"10",{note:"5 s hold"})},
+      {key:"gc_clam",block:"Warm-up",cat:"billen",rest:15,stages:same("Clamshell",1,"10 per side")},
+      {key:"gc_bridge",block:"Strength",cat:"billen",rest:45,stages:[{n:"Glute Bridge",sets:3,r:"12"},{n:"Glute Bridge",sets:3,r:"15"},{n:"Single-Leg Glute Bridge",sets:3,r:"8 per side"}]},
+      {key:"gc_box",block:"Strength",cat:"benen",rest:45,stages:[{n:"Box Squat",sets:3,r:"10",note:"sit-to-stand from a chair"},{n:"Box Squat",sets:3,r:"12",note:"sit-to-stand from a chair"},{n:"Box Squat",sets:3,r:"12",note:"lower box"}]},
+      {key:"gc_step",block:"Strength",cat:"benen",rest:45,stages:[{n:"Step-Up",sets:3,r:"8 per leg",note:"low step"},{n:"Step-Up",sets:3,r:"10 per leg",note:"low step"},{n:"Step-Up",sets:3,r:"12 per leg",note:"low step"}]},
+      {key:"gc_band",block:"Strength",cat:"billen",rest:45,stages:[{n:"Lateral Band Walk",sets:3,r:"10 per side",easy:"without a band"},{n:"Lateral Band Walk",sets:3,r:"12 per side",easy:"without a band"},{n:"Lateral Band Walk",sets:3,r:"15 per side",easy:"without a band"}]},
+      {key:"gc_deadbug",block:"Core",cat:"core",rest:30,stages:[{n:"Dead Bug",sets:2,r:"8 per side"},{n:"Dead Bug",sets:2,r:"10 per side"},{n:"Dead Bug",sets:2,r:"12 per side"}]},
+      {key:"gc_bird",block:"Core",cat:"core",rest:30,stages:[{n:"Bird Dog",sets:2,r:"8 per side"},{n:"Bird Dog",sets:2,r:"10 per side"},{n:"Bird Dog",sets:2,r:"12 per side"}]},
+      {key:"gc_side",block:"Core",cat:"core",rest:30,stages:[{n:"Side Plank (from Knees)",sets:2,r:"20 s per side"},{n:"Side Plank (from Knees)",sets:2,r:"30 s per side"},{n:"Side Plank",sets:2,r:"20 s per side",note:"full version, legs straight"}]},
+      {key:"gc_plank",block:"Core",cat:"core",rest:30,stages:[{n:"Forearm Plank",sets:2,r:"20 s"},{n:"Forearm Plank",sets:2,r:"25 s"},{n:"Forearm Plank",sets:2,r:"30 s"}]},
+    ]},
+};
 
 /* =====================================================================
    ACHIEVEMENTS
    ===================================================================== */
 const ACH=[
-  {id:"s1",kind:"total",n:1,em:"🌱",name:"Van start",sub:"1e sessie"},
-  {id:"s7",kind:"total",n:7,em:"📅",name:"Eerste week rond",sub:"7 sessies"},
-  {id:"s21",kind:"total",n:21,em:"💪",name:"Drie weken",sub:"21 sessies"},
-  {id:"s50",kind:"total",n:50,em:"🏅",name:"Vaste waarde",sub:"50 sessies"},
-  {id:"s100",kind:"total",n:100,em:"🏆",name:"Honderd",sub:"100 sessies"},
-  {id:"k3",kind:"streak",n:3,em:"🔥",name:"Op dreef",sub:"3 op rij"},
-  {id:"k7",kind:"streak",n:7,em:"🔥",name:"Week op rij",sub:"7 op rij"},
-  {id:"k14",kind:"streak",n:14,em:"🔥",name:"Twee weken strak",sub:"14 op rij"},
-  {id:"k30",kind:"streak",n:30,em:"⚡",name:"IJzeren discipline",sub:"30 op rij"},
-  {id:"lvl",kind:"max",n:6,em:"⛰️",name:"Onderhoudsmodus",sub:"niveau 6 bereikt"},
+  {id:"s1",kind:"total",n:1,em:"🌱",name:"Off the mark",sub:"1st session"},
+  {id:"s7",kind:"total",n:7,em:"📅",name:"First week done",sub:"7 sessions"},
+  {id:"s21",kind:"total",n:21,em:"💪",name:"Three weeks",sub:"21 sessions"},
+  {id:"s50",kind:"total",n:50,em:"🏅",name:"Regular",sub:"50 sessions"},
+  {id:"s100",kind:"total",n:100,em:"🏆",name:"One hundred",sub:"100 sessions"},
+  {id:"k3",kind:"streak",n:3,em:"🔥",name:"On a roll",sub:"3 in a row"},
+  {id:"k7",kind:"streak",n:7,em:"🔥",name:"A week straight",sub:"7 in a row"},
+  {id:"k14",kind:"streak",n:14,em:"🔥",name:"Two weeks strong",sub:"14 in a row"},
+  {id:"k30",kind:"streak",n:30,em:"⚡",name:"Iron discipline",sub:"30 in a row"},
+  {id:"lvl",kind:"max",n:6,em:"⛰️",name:"Maintenance mode",sub:"reached level 6"},
 ];
+
+/* =====================================================================
+   OUDE (NEDERLANDSE) NAMEN → NIEUWE, om je geschiedenis mee om te zetten
+   ===================================================================== */
+const OLD_NAMES={"Squats": "Squat", "Split squats": "Split Squat", "Reverse lunges": "Reverse Lunge", "Wall sit": "Wall Sit", "Calf raises": "Calf Raise", "Single-leg calf raises": "Single-Leg Calf Raise", "Step-ups": "Step-Up", "Kuitheffen met gebogen knie": "Bent-Knee Calf Raise", "Eenbenig kuitheffen met gebogen knie": "Single-Leg Bent-Knee Calf Raise", "Tib raises": "Tibialis Raise", "Single-leg tib raises": "Single-Leg Tibialis Raise", "Glute bridge": "Glute Bridge", "Single-leg glute bridge": "Single-Leg Glute Bridge", "Single-leg deadlift": "Single-Leg Deadlift", "Glute kickbacks": "Glute Kickback", "Clamshells": "Clamshell", "Zijwaarts beenheffen": "Side-Lying Leg Raise", "Side plank": "Side Plank", "Dead bug": "Dead Bug", "Bird dog": "Bird Dog", "Reverse crunch": "Reverse Crunch", "Hollow hold": "Hollow Hold", "Shoulder taps": "Shoulder Tap", "Push-ups": "Push-Up", "Wall push-ups": "Wall Push-Up", "Incline push-ups": "Incline Push-Up", "Knee push-ups": "Knee Push-Up", "Close-grip push-ups": "Close-Grip Push-Up", "Close-grip wall push-ups": "Close-Grip Wall Push-Up", "Close-grip incline push-ups": "Close-Grip Incline Push-Up", "Close-grip knee push-ups": "Close-Grip Knee Push-Up", "Pike push-ups": "Pike Push-Up", "Incline pike push-ups": "Incline Pike Push-Up", "Deurpost-roeien": "Doorframe Row", "Eenarmig deurpost-roeien": "Single-Arm Doorframe Row", "Y-T-W-heffen": "Prone Y-T-W Raise", "Reverse snow angels": "Reverse Snow Angel", "Cat-cow": "Cat-Cow", "World's greatest stretch": "World's Greatest Stretch", "Arm circles & shoulder rolls": "Arm Circles & Shoulder Rolls", "Open book": "Open Book", "Hip openers (knie-cirkels)": "Quadruped Hip Circle", "Enkelcirkels": "Ankle Circle", "Beenzwaaien": "Leg Swing", "Hip flexor stretch": "Hip Flexor Stretch", "Hamstring stretch": "Hamstring Stretch", "Quad stretch": "Quad Stretch", "Kuitstretch": "Standing Calf Stretch", "Figure-4 stretch": "Figure-4 Stretch", "Borststretch": "Chest Stretch", "Schouderstretch over de borst": "Cross-Body Shoulder Stretch", "Child's pose": "Child's Pose", "Cobra": "Cobra Stretch", "Kuitstretch met gebogen knie": "Bent-Knee Calf Stretch", "90/90-heupwissel": "90/90 Hip Switch", "Benen tegen de muur": "Legs Up the Wall", "Liggende rugdraai": "Supine Spinal Twist", "Billen aanspannen": "Glute Squeeze", "Bruggetje": "Glute Bridge", "Knieën naar buiten duwen": "Isometric Hip Abduction", "Knie naar borst": "Single Knee-to-Chest", "Bruggetje hoger of op één been": "Single-Leg Glute Bridge", "Zijplank op knieën": "Side Plank (from Knees)", "Op één been staan": "Single-Leg Balance", "Fire hydrants": "Fire Hydrant", "Triceps-dips (stoel)": "Chair Triceps Dip"};
+const OLD_TEXT={"tot op een stoel zakken": "sit down onto a chair", "traag: 3 tellen zakken": "slow: 3 counts down", "steun met een hand": "hold on with one hand", "traag": "slow", "minder diep zakken": "don't go as low", "traag, 2 tellen boven": "slow, 2 counts at the top", "lage trede, steun aan de leuning": "low step, hold the rail", "hogere trede": "higher step", "voeten dichter bij de muur": "feet closer to the wall", "2 tellen vasthouden boven": "hold 2 counts at the top", "voeten verder van de muur": "feet further from the wall", "tik met je vrije teen de grond aan": "tap the floor with your free toes", "traag, 2 tellen onderaan": "slow, 2 counts at the bottom", "even vasthouden boven": "short hold at the top", "2 tellen vasthouden": "hold 2 counts", "even vasthouden open": "short hold when open", "op je knieën": "on your knees", "op je onderste knie": "on your bottom knee", "even vasthouden": "short hold", "3 tellen vasthouden": "hold 3 counts", "voeten op de grond laten tikken": "let your feet tap the floor", "traag zakken": "lower slowly", "knieën opgetrokken": "knees tucked", "benen half gestrekt": "legs half extended", "benen gestrekt": "legs straight", "traag, heupen stil": "slow, hips still", "hogere steun = makkelijker": "higher support = easier", "op je knieën, 12×": "on your knees", "op je knieën, 10×": "on your knees", "handen op een stevige stoel of trede": "hands on a sturdy chair or step", "voeten verder van de deur = makkelijker": "feet further from the door = easier", "2 tellen vasthouden, schouderbladen samen": "hold 2 counts, shoulder blades together", "voeten dichter bij de drempel": "feet closer to the threshold", "traag, armen hoger": "slow, arms higher", "in ruglig · 5 tellen vasthouden": "on your back · 5 s hold", "2 reeksen · 2 tellen boven": "2 s hold at the top", "telkens 10 tellen duwen, tegen een elastiek of je handen": "10 s hold each · band or hands", "2 reeksen": "", "rustig, niet forceren": "gentle, don't force it", "fase 2: enkel als alles pijnvrij gaat": "phase 2: only if everything is pain-free", "fase 2 · 3 reeksen van 15–20 sec": "phase 2", "fase 2 · 3 reeksen": "phase 2", "knieën gebogen, voeten dichtbij": "knees bent, feet close"};

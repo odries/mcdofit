@@ -257,3 +257,7 @@ input.fld::placeholder,textarea.fld::placeholder{color:var(--mute)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 .pop{animation:pop .45s cubic-bezier(.2,.9,.3,1.2) both}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* block-kopjes in lijsten */
+.lab.blockh{margin:16px 0 2px}
+.ex-txt .blockh{margin:0}

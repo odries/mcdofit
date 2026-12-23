@@ -15,6 +15,19 @@ function slotCat(s){
 }
 function exAt(key,li){ const e=EX[key], raw=e.lv[li], l=typeof raw==="string"?{r:raw}:raw; return {n:l.n||e.n, r:l.r, note:l.note||"", easy:l.easy||""}; }
 
+/* Tot welk block hoort een oefening? (ook voor oude logs zonder block-veld) */
+function blockOf(it){
+  if(it.block) return it.block;
+  if(it.pool==="open") return "Warm-up";
+  if(it.pool==="close") return "Cool-down";
+  return it.cat==="core" ? "Core" : it.cat==="mobi" ? "Mobility" : "Strength";
+}
+function byBlock(items){ return items.map((it,i)=>[it,i]).sort((a,b)=>BLOCKS.indexOf(blockOf(a[0]))-BLOCKS.indexOf(blockOf(b[0]))||a[1]-b[1]).map(x=>x[0]); }
+/* "3 × 12 per leg" */
+function dose(it){ return (it.sets||1)+" × "+it.r; }
+/* seconden in "20 s", "15–20 s per side" */
+function secondsOf(r){ const m=String(r).match(/(\d+)\s*s\b/); return m?+m[1]:0; }
+
 /* Focus = wisselen: per focus-categorie wordt één niet-focus-slot vervangen
    (bij voorkeur van de categorie die die dag het vaakst voorkomt). */
 function applyFocus(slots,focus){
@@ -31,12 +44,12 @@ function dayTitle(slots,day){
   if(day && day.name){
     if(Object.values(RUN_DAYS).includes(day)) return day.name; // loper-modus: geen focus
     const f=(state.settings.focus||[]).filter(c=>!day.name.toLowerCase().includes(CATS[c].short.toLowerCase()));
-    return day.name+(f.length?" + "+f.map(c=>CATS[c].short.toLowerCase()).join(" & "):"");
+    return day.name+(f.length?" + "+f.map(c=>CATS[c].short).join(" & "):"");
   }
   const cnt={}, order=[];
   slots.map(slotCat).forEach(c=>{ if(!cnt[c]){ cnt[c]=0; order.push(c); } cnt[c]++; });
   const dom=order.filter(c=>cnt[c]>=2).sort((a,b)=>cnt[b]-cnt[a]);
-  return (dom.length && dom.length<3) ? dom.map(c=>CATS[c].short).join(" & ") : "Full body";
+  return (dom.length && dom.length<3) ? dom.map(c=>CATS[c].short).join(" & ") : "Full Body";
 }
 function composition(slots){
   const cnt={}, order=[];
@@ -59,19 +72,20 @@ function daySlots(dayIdx){
 /* Loper-modus: de 3 antwoorden → welke avond. ran: nee|rustig|zwaar · legs: fris|oke|zwaar · tomorrow: ja|nee|onbekend */
 function runnerAdvice(a){
   const t=todayStr();
-  const kracht=Object.keys(state.log).filter(d=>state.log[d].tag==="L").sort();
+  // beenkracht = Runner Strength én Glutes & Core
+  const kracht=[...new Set(Object.keys(state.log).filter(d=>state.log[d].tag==="L").concat(Object.keys(state.gc)))].sort();
   const last=kracht[kracht.length-1], since=last?daysBetween(last,t):99;
   const week=kracht.filter(d=>daysBetween(d,t)<7).length;
-  if(a.legs==="zwaar") return {key:"H",why:"Je benen voelen zwaar: vanavond enkel herstel."};
-  if(a.ran==="zwaar") return {key:"H",why:"Na een lange of snelle run: vanavond enkel herstel."};
-  if(a.tomorrow==="ja") return a.ran==="nee" ? {key:"U",why:"Morgen een lange of snelle run: geen beenwerk vanavond, wel bovenlijf en core."}
-                                           : {key:"H",why:"Vandaag gelopen en morgen een lange of snelle run: vanavond enkel herstel."};
-  if(week>=2) return {key:"U",why:"Je deed de afgelopen 7 dagen al 2× lopers-kracht: vanavond bovenlijf en core."};
-  if(since<2) return {key:"U",why:"Gisteren lopers-kracht gedaan: je benen krijgen een dag rust, vanavond bovenlijf en core."};
-  if(a.tomorrow==="onbekend" && a.ran!=="nee") return {key:"U",why:"Vandaag gelopen en je weet nog niet wat morgen brengt: liever geen extra beenwerk."};
-  if(a.ran==="rustig") return {key:"L",why:"Na een rustige run is een korte krachtsessie ideaal: zware dagen zwaar, rustige dagen rustig."};
-  if(a.tomorrow==="onbekend") return {key:"L",why:"Niet gelopen en je benen zijn fris: een goede avond voor lopers-kracht. Wordt het morgen toch een lange run, hou die dan rustig."};
-  return {key:"L",why:"Een goede avond voor lopers-kracht: je benen zijn fris genoeg en morgen staat er niets zwaars."};
+  if(a.legs==="zwaar") return {key:"H",why:"Your legs feel heavy: recovery only tonight."};
+  if(a.ran==="zwaar") return {key:"H",why:"After a long or fast run: recovery only tonight."};
+  if(a.tomorrow==="ja") return a.ran==="nee" ? {key:"U",why:"Long or fast run tomorrow: no leg work tonight, upper body and core instead."}
+                                           : {key:"H",why:"You ran today and have a long or fast run tomorrow: recovery only tonight."};
+  if(week>=2) return {key:"U",why:"You already did 2 leg strength sessions in the past 7 days: upper body and core tonight."};
+  if(since<2) return {key:"U",why:"Leg strength yesterday: your legs get a day off, upper body and core tonight."};
+  if(a.tomorrow==="onbekend" && a.ran!=="nee") return {key:"U",why:"You ran today and don't know about tomorrow yet: better no extra leg work."};
+  if(a.ran==="rustig") return {key:"L",why:"A short strength session is ideal after an easy run: hard days hard, easy days easy."};
+  if(a.tomorrow==="onbekend") return {key:"L",why:"No run today and your legs are fresh: a good evening for Runner Strength. If tomorrow turns into a long run, keep it easy."};
+  return {key:"L",why:"A good evening for Runner Strength: your legs are fresh enough and nothing heavy is planned tomorrow."};
 }
 
 /* Rotatie: per categorie een teller (state.rot). Elk slot neemt de volgende oefening
@@ -96,36 +110,61 @@ function buildPlan(dayIdx){
   else if(o.mode==="cat") take(o.cat,true);
   else if(o.mode==="ex" && EX[o.ex]) items.push(Object.assign({key:o.ex,pool:null,cat:EX[o.ex].cat,opt:true},exAt(o.ex,li)));
   take("close");
-  return {tag:day.tag, slots, title:dayTitle(slots,day), items, lvl:li+1, rotAfter:rot};
+  items.forEach(it=>{ it.block=blockOf(it); it.sets=1; it.rest=REST[it.block]||0; });
+  return {tag:day.tag, slots, title:dayTitle(slots,day), items:byBlock(items), lvl:li+1, rotAfter:rot};
 }
-function catLabel(it){
-  if(it.pool==="open") return "Opener";
-  if(it.pool==="close") return "Afsluitstretch";
-  if(it.pool==="push") return "Bovenlijf · duwen";
-  if(it.pool==="pull") return "Bovenlijf · trekken";
-  return CATS[it.cat].label;
-}
-
 /* =====================================================================
    OPSLAG
    ===================================================================== */
 function freshState(){
   return {
-    log:{}, rest:{}, best:0, maxHit:false, today:null, dayIdx:0, checks:{},
+    log:{}, rest:{}, en:1, best:0, maxHit:false, today:null, dayIdx:0, checks:{},
     rot:{}, lvl:{level:1,prog:0,resetNote:null}, lastSession:null,
     runPick:null, // loper-modus: {date, key, why, answers}
-    hip:{},       // dagen waarop de heup-herstelsessie is gedaan
+    hip:{},       // dagen waarop Hip Rehab is gedaan
+    gc:{},        // dagen waarop Glutes & Core is gedaan
     injury:{},    // blessure/notitie per dag: {pain: 0-10 of null, note}
     settings:{runner:false, lockLevel:false, count:OEFENINGEN_MIN, focus:[], opt:{mode:"auto",cat:"benen",ex:"squat"}, theme:"system"}
   };
 }
 let state=freshState();
 
+/* Eenmalig: opgeslagen geschiedenis van de Nederlandse versie omzetten naar de Engelse namen.
+   Sleutels, tags en datums blijven gelijk; enkel wat je te zien krijgt verandert. */
+function enTitle(t){
+  return String(t||"")
+    .replace(/Heup-herstel/g,"Hip Rehab").replace(/Lopers-kracht/g,"Runner Strength").replace(/Herstel/g,"Recovery")
+    .replace(/Full body/gi,"Full Body").replace(/Core & rug/gi,"Core & Back").replace(/Bovenlijf/gi,"Upper Body")
+    .replace(/benen/gi,"Legs").replace(/billen/gi,"Glutes").replace(/mobiliteit/gi,"Mobility").replace(/\bcore\b/g,"Core").replace(/\brug\b/g,"Back");
+}
+function enReps(r){
+  return String(r||"").replace(/(\d+)\s*×\s*/,"$1 ").replace(/p\/been/,"per leg").replace(/p\/kant/,"per side").replace(/p\/arm/,"per arm")
+    .replace(/totaal/,"total").replace(/\bsec\b/,"s").trim();
+}
+function migrateEnglish(s){
+  if(!s || s.en) return s;
+  Object.values(s.log||{}).forEach(e=>{
+    if(!e) return;
+    e.title=enTitle(e.title);
+    (e.items||[]).forEach(it=>{
+      it.n=OLD_NAMES[it.n]||it.n; it.r=enReps(it.r);
+      if(it.note) it.note=OLD_TEXT[it.note]??it.note;
+      if(it.easy) it.easy=OLD_TEXT[it.easy]??it.easy;
+    });
+  });
+  s.checks={}; // de volgorde binnen een sessie is veranderd (per block)
+  if(s.runPick && RUN_DAYS[s.runPick.key]) s.runPick.why=RUN_DAYS[s.runPick.key].why;
+  s.en=1;
+  return s;
+}
+
 async function load(){
   let raw=null;
   if(window.storage){ try{ const r=await window.storage.get(KEY); if(r&&r.value) raw=r.value; }catch(e){} }
   if(raw===null){ try{ raw=localStorage.getItem(KEY); }catch(e){} }
-  if(raw){ try{ const s=JSON.parse(raw), f=freshState(); state=Object.assign(f,s); state.settings=Object.assign(f.settings,s.settings||{}); state.lvl=Object.assign(f.lvl,s.lvl||{}); }catch(e){} }
+  if(raw){ try{ const s=JSON.parse(raw), f=freshState();
+    if(!s.en){ try{ localStorage.setItem(KEY+"-pre-en",raw); }catch(e){} migrateEnglish(s); } // kopie van vóór de omzetting
+    state=Object.assign(f,s); state.settings=Object.assign(f.settings,s.settings||{}); state.lvl=Object.assign(f.lvl,s.lvl||{}); }catch(e){} }
   // oude versie had een "handmatig niveau" naast het automatische: omzetten naar echt niveau + vastzetten
   if(state.settings.manualLevel){ state.lvl.level=state.settings.manualLevel; state.lvl.prog=0; state.settings.lockLevel=true; }
   delete state.settings.manualLevel;
@@ -150,10 +189,10 @@ function addDays(s,n){ const d=parseISO(s); d.setDate(d.getDate()+n); return iso
 function daysBetween(a,b){ return Math.round((parseISO(b)-parseISO(a))/864e5); }
 function mondayOf(s){ const d=parseISO(s); d.setDate(d.getDate()-(d.getDay()+6)%7); return isoDate(d); }
 function restCountInWeek(s){ const wk=mondayOf(s); return Object.keys(state.rest).filter(x=>mondayOf(x)===wk).length; }
-const MONTHS=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
-const DOW=["zo","ma","di","wo","do","vr","za"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function prettyDate(s){ const d=parseISO(s); return DOW[d.getDay()]+" "+d.getDate()+" "+MONTHS[d.getMonth()].slice(0,3); }
-function longDate(s){ const d=parseISO(s); return ["zondag","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag"][d.getDay()]+" "+d.getDate()+" "+MONTHS[d.getMonth()]; }
+function longDate(s){ const d=parseISO(s); return ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]+" "+d.getDate()+" "+MONTHS[d.getMonth()]; }
 
 /* =====================================================================
    NIVEAU, STREAK, ACHIEVEMENTS
@@ -193,18 +232,30 @@ function freshen(){
 }
 
 let celebrate=null; // {gained, levelUp} — enkel in geheugen, voor het feestje na voltooien
-/* De gewone sessie van een dag. Heup-herstel telt mee voor je reeks, maar blokkeert de gewone workout niet. */
-function mainDone(d){ const e=state.log[d]; return e && e.tag!==HIP.tag ? e : null; }
+/* De gewone sessie van een dag. Een losse sessie (Hip Rehab, Glutes & Core) telt mee voor je reeks,
+   maar blokkeert de gewone workout niet. */
+function mainDone(d){ const e=state.log[d]; return e && !SPECIAL[e.tag] ? e : null; }
 
-/* Heup-herstel afgerond: is er nog geen sessie vandaag, dan telt dit als sessie (zonder niveau-opbouw). */
-function completeHip(items){
-  const t=todayStr(), before=unlockedIds();
-  state.hip[t]=true;
+/* Eigen niveau van een losse sessie: +1 per OWN_STEP eerdere dagen zonder te veel pijn.
+   Uit de geschiedenis berekend, zodat een pijnscore die je later invult ook meetelt. */
+function ownDays(tag){
+  return Object.keys(state[SPECIAL[tag].store]).filter(d=>d<todayStr() && !(state.injury[d] && state.injury[d].pain>PAIN_MAX)).length;
+}
+function ownLevel(tag){ return Math.min(MAX,1+Math.floor(ownDays(tag)/OWN_STEP)); }
+function specialItems(tag){
+  const stage=Math.floor((ownLevel(tag)-1)/2);
+  return byBlock(SPECIAL[tag].items.map(it=>{
+    const v=it.stages[Math.min(stage,it.stages.length-1)];
+    return {key:it.key,block:it.block,cat:it.cat,pool:null,opt:!!it.opt,rest:it.rest,n:v.n,sets:v.sets,r:v.r,note:v.note||"",easy:v.easy||""};
+  }));
+}
+function completeSpecial(tag,items){
+  const t=todayStr(), sp=SPECIAL[tag], lvl=ownLevel(tag), before=unlockedIds();
+  state[sp.store][t]=true;
   if(!state.log[t]){
     checkInactivity();
     delete state.rest[t];
-    state.log[t]={tag:HIP.tag,title:HIP.name,slots:["billen","mobi"],lvl:curLevel(),
-      items:items.map(it=>({key:it.key,pool:null,cat:it.cat,opt:!!it.opt,n:it.n,r:it.r,note:it.note||"",easy:""}))};
+    state.log[t]={tag:sp.tag,title:sp.name,slots:["billen","core"],lvl,items:items.map(it=>Object.assign({},it))};
     state.lastSession=t; state.lvl.resetNote=null;
     state.best=Math.max(state.best,computeStreak());
   }
@@ -229,7 +280,7 @@ function complete(){
     if(state.lvl.prog>=needFor(state.lvl.level)){ state.lvl.level++; state.lvl.prog=0; }
   }
   state.log[t]={tag:plan.tag,title:plan.title,slots:plan.slots,lvl:plan.lvl,
-    items:plan.items.map(it=>({key:it.key,pool:it.pool,cat:it.cat,opt:it.opt,n:it.n,r:it.r,note:it.note,easy:it.easy}))};
+    items:plan.items.map(it=>({key:it.key,pool:it.pool,cat:it.cat,opt:it.opt,block:it.block,sets:it.sets,rest:it.rest,n:it.n,r:it.r,note:it.note,easy:it.easy}))};
   state.rot=plan.rotAfter; state.lastSession=t; state.lvl.resetNote=null;
   state.best=Math.max(state.best,computeStreak());
   if(curLevel()>=MAX) state.maxHit=true;
